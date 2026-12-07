@@ -39,7 +39,7 @@ Full documentation site: **[rylxes.com/docs/signoz-spring-boot-starter](https://
 <dependency>
     <groupId>io.github.rylxes</groupId>
     <artifactId>signoz-spring-boot3-starter</artifactId>  <!-- or signoz-spring-boot2-starter -->
-    <version>1.1.0</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 
