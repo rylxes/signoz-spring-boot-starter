@@ -283,6 +283,9 @@ Active only when jPOS is on the classpath. The settings are published to every
 A field path that is not a number or a dotted subfield path, or a field listed both to protect and
 to wipe, stops the application at startup.
 
+Quote subfield paths in YAML: unquoted, `127.10` is read as the number 127.1, which names a different
+subfield. A comma-separated string avoids it too: `wipe: "14,52,53,55,127.10,127.25"`.
+
 ---
 
 ## Log sampling properties (`signoz.logging.sampling.*`)

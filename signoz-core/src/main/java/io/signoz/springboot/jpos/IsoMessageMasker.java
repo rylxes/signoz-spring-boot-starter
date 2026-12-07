@@ -27,6 +27,9 @@ public final class IsoMessageMasker {
 
     public static ISOMsg mask(ISOMsg original, List<String> protect, List<String> wipe) {
         ISOMsg copy = (ISOMsg) original.clone();
+        // The copy is only rendered, never packed. Without a packager, jPOS stores what the masker sets as
+        // text; with a binary field packager it would hex-decode "[WIPED]" into junk bytes.
+        detachPackagers(copy);
         for (String path : wipe) {
             if (has(copy, path)) {
                 set(copy, path, WIPED);
@@ -78,6 +81,15 @@ public final class IsoMessageMasker {
             }
         }
         return out.toString();
+    }
+
+    private static void detachPackagers(ISOMsg msg) {
+        msg.setPackager(null);
+        for (Object child : msg.getChildren().values()) {
+            if (child instanceof ISOMsg) {
+                detachPackagers((ISOMsg) child);
+            }
+        }
     }
 
     private static boolean has(ISOMsg msg, String path) {
