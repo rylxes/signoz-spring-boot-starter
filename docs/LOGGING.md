@@ -9,6 +9,7 @@ masked, and how to tune volume. Properties are listed in full in the
 - [Logback and Log4j2](#logback-and-log4j2)
 - [Using your own logback-spring.xml](#using-your-own-logback-springxml)
 - [Masking sensitive values](#masking-sensitive-values)
+- [jPOS (ISO 8583) logs](#jpos-iso-8583-logs)
 - [Log sampling](#log-sampling)
 - [Error fingerprinting](#error-fingerprinting)
 
@@ -202,6 +203,69 @@ signoz:
 For code-level options (`@Masked` on parameters, a custom `MaskingRegistry` bean) see
 [Annotations](ANNOTATIONS.md#masked--sensitive-parameters) and
 [Customizing](CUSTOMIZING.md#custom-masking-registry).
+
+---
+
+## jPOS (ISO 8583) logs
+
+jPOS's own listeners write multi-line XML to stdout or to files. A log collector that reads stdout
+turns every line into its own record, so one ISO message arrives as dozens of records, and nothing
+masks the card data in them. With jPOS 2.x on the classpath, `SigNozJposLogListener` sends each jPOS
+event through SLF4J as **one** record instead, after masking ISO messages by field number.
+
+Declare it in `deploy/00_logger.xml` in place of `SimpleLogListener` and `DailyLogListener`:
+
+```xml
+<logger name="Q2" class="org.jpos.q2.qbean.LoggerAdaptor">
+  <log-listener class="io.signoz.springboot.jpos.SigNozJposLogListener"/>
+</logger>
+```
+
+or add it to a logger built in code, using the starter's bean:
+
+```java
+Logger logger = new Logger();
+logger.addListener(sigNozJposLogListener);   // injected SigNozJposLogListener
+channel.setLogger(logger, "nibss-channel");
+```
+
+Attach it to channels, muxes and the transaction manager, not to a packager: a packager logger
+writes the raw packed bytes.
+
+A channel `send` becomes:
+
+```
+ISO8583 send channel/10.0.0.1:5000 mti=0200 stan=000123 rrn=000000000042 tid=2FLW0001 fields={0=0200, 2=539983******0001, 3=000000, 4=000000001000, 11=000123, 14=[WIPED], 35=539983******0001D***********, 37=000000000042, 41=2FLW0001, 52=[WIPED], 55=[WIPED]}
+```
+
+with `iso_event`, `iso_realm`, `iso_mti`, `iso_stan`, `iso_rrn`, `iso_tid` and `iso_rc` in the MDC, so
+the JSON line carries them as fields to filter and group on. Levels: `error` and exception tags are
+ERROR, events carrying an exception and `peer-disconnect` are WARN, everything else INFO. With
+`SIGNOZ_JPOS` at DEBUG the masked message is also written as jPOS XML, in one record.
+
+**Masking.** The listener masks a copy; the message jPOS holds is never changed.
+
+- *Protect* (`2, 35, 45, 102, 103` by default): keep the first six and last four digits of a value of
+  13 or more digits, mask the rest, and mask everything after a track separator (`=`, `D`, `^`).
+  Binary values are wiped.
+- *Wipe* (`14, 36, 52, 53, 55, 96, 125, 127.25` by default): replaced with `[WIPED]`. A subfield path
+  through a field that is not a submessage wipes the whole field.
+- Payloads that are not ISO messages, strings or exceptions (a transaction manager `Context`, for
+  example) cannot be masked by field, so only their class name is written unless
+  `signoz.jpos.include-other-payloads=true`.
+
+The lists come from `signoz.jpos.protect` / `signoz.jpos.wipe`, or per listener from the jPOS XML,
+space-separated as in `ProtectedLogListener`:
+
+```xml
+<log-listener class="io.signoz.springboot.jpos.SigNozJposLogListener">
+  <property name="protect" value="2 35 45"/>
+  <property name="wipe" value="14 52 53 55 127.25"/>
+</log-listener>
+```
+
+The line then goes through the same JSON encoder and field masking as every other log line.
+Properties: [Configuration → jPOS](CONFIGURATION.md#jpos-properties-signozjpos).
 
 ---
 

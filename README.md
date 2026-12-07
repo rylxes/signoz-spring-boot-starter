@@ -72,6 +72,7 @@ exports. Your console output is now JSON, log lines written while serving a requ
 - `requestId`, `trace_id` and `span_id` on every line written during a request; `userId`,
   `userEmail` and `userRoles` for authenticated requests; a stable `errorId` on errors so identical failures group together.
 - Optional sampling of INFO/DEBUG logs; ERROR and WARN always pass.
+- jPOS (ISO 8583) events as one masked record each, with MTI, STAN, RRN and terminal ID as fields.
 
 **Traces and correlation** — [Tracing guide](docs/TRACING.md)
 - One trace ID follows a request across services over HTTP (RestTemplate, WebClient), Kafka, SQS,
@@ -135,6 +136,7 @@ because the starter can't attach itself to objects you build yourself:
 | SQS | Producer: add `TracingSqsRequestHandler` to your SQS client. Consumer: none. [Details](docs/TRACING.md#sqs) |
 | gRPC | Add the client and server interceptors to your channel and server. [Details](docs/TRACING.md#grpc) |
 | WebSocket / STOMP | Frames: none. Handshake: add `TracingWebSocketHandshakeInterceptor`. [Details](docs/TRACING.md#websocket--stomp) |
+| jPOS | Declare `SigNozJposLogListener` in `deploy/00_logger.xml` or add it to your loggers. [Details](docs/LOGGING.md#jpos-iso-8583-logs) |
 | Metrics | Add `micrometer-registry-otlp` (and Actuator for HTTP metrics). [Details](docs/METRICS.md#jvm-and-http-metrics) |
 | `@SigNozLog` on JDK 16+ | Four `--add-exports` flags for a forked compiler. [Details](docs/ANNOTATIONS.md#signozlog--compile-time-logger) |
 

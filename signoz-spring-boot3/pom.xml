@@ -179,6 +179,11 @@
             <artifactId>spring-messaging</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.jpos</groupId>
+            <artifactId>jpos</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- awspring v2 SqsListener — present so SQS aspect bean registers in tests. -->
         <dependency>
             <groupId>io.awspring.cloud</groupId>
