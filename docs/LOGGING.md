@@ -87,7 +87,7 @@ To switch a project to Log4j2, exclude Spring Boot's default logging starter and
 <dependency>
     <groupId>io.github.rylxes</groupId>
     <artifactId>signoz-spring-boot3-starter</artifactId>
-    <version>1.2.0</version>
+    <version>1.2.1</version>
     <exclusions>
         <exclusion>
             <groupId>org.springframework.boot</groupId>
