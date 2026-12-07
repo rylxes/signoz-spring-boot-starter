@@ -14,6 +14,7 @@ import org.jpos.core.SimpleConfiguration;
 import org.jpos.iso.ISOBinaryField;
 import org.jpos.iso.ISOException;
 import org.jpos.iso.ISOMsg;
+import org.jpos.iso.packager.ISO87BPackager;
 import org.jpos.util.LogEvent;
 import org.jpos.util.Loggeable;
 import org.jpos.util.SimpleLogSource;
@@ -172,6 +173,23 @@ class SigNozJposLogListenerTest {
 
         String line = appender.list.get(0).getFormattedMessage();
         assertThat(line).contains("2=[WIPED]", "64=0A0B").doesNotContain(PAN_MIDDLE);
+    }
+
+    @Test
+    void wipedFieldsReadWipedWhenTheMessageHasABinaryPackager() throws ISOException {
+        // A channel attaches its packager before it logs. With a binary field packager, jPOS hex-decodes a
+        // string set on that field, so "[WIPED]" used to come out as junk bytes such as FFFFFEFF.
+        ISOMsg msg = purchase();
+        ISO87BPackager packager = new ISO87BPackager();
+        msg.setPackager(packager);
+        msg.set(52, (CANARY + "52").getBytes(StandardCharsets.US_ASCII));
+
+        org.jpos.util.Logger.log(new LogEvent(source, "send", msg));
+
+        String line = appender.list.get(0).getFormattedMessage();
+        assertThat(line).contains("52=[WIPED]", "53=[WIPED]", "55=[WIPED]", "14=[WIPED]");
+        assertThat(line).doesNotContain(CANARY).doesNotContain(PAN_MIDDLE);
+        assertThat(msg.getPackager()).isSameAs(packager);
     }
 
     @Test

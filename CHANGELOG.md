@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1
+
+### Fixed
+
+- **jPOS: wiped binary fields read `[WIPED]` again when the message has a packager.** A channel attaches
+  its packager before it logs, and jPOS hex-decodes a string set on a binary field, so a wiped PIN
+  block (52), key field (53) or ICC field (55) came out as junk bytes such as `FFFFFEFF`. Nothing
+  leaked, but the value was misleading. The masked copy no longer carries the packager.
+
 ## 1.2.0
 
 ### Added
