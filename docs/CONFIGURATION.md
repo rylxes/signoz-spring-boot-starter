@@ -265,6 +265,26 @@ the handshake interceptor is exposed as a bean for you to attach to your
 
 ---
 
+## jPOS properties (`signoz.jpos.*`)
+
+Active only when jPOS is on the classpath. The settings are published to every
+`SigNozJposLogListener` that has no `protect` / `wipe` properties of its own in the jPOS XML. See
+[Logging → jPOS](LOGGING.md#jpos-iso-8583-logs).
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `signoz.jpos.enabled` | `boolean` | `true` | Validate and publish these settings, and provide a `SigNozJposLogListener` bean. A listener declared in the jPOS XML still works when this is `false`, with the built-in defaults. |
+| `signoz.jpos.logger-name` | `String` | `SIGNOZ_JPOS` | SLF4J logger the listener writes to. |
+| `signoz.jpos.protect` | `List<String>` | `2, 35, 45, 102, 103` | ISO fields or subfield paths (`127.2`) that keep the first six and last four digits; anything after a track separator is masked. Replaces the default list. |
+| `signoz.jpos.wipe` | `List<String>` | `14, 36, 52, 53, 55, 96, 125, 127.25` | ISO fields or subfield paths replaced with `[WIPED]`. Replaces the default list. |
+| `signoz.jpos.include-other-payloads` | `boolean` | `false` | Write payloads other than ISO messages, strings and exceptions (for example a transaction manager `Context`). They cannot be masked by field, so only their class name is written by default. |
+| `signoz.jpos.xml-at-debug` | `boolean` | `true` | With the logger at DEBUG, also write the masked message as jPOS XML, in one record. |
+
+A field path that is not a number or a dotted subfield path, or a field listed both to protect and
+to wipe, stops the application at startup.
+
+---
+
 ## Log sampling properties (`signoz.logging.sampling.*`)
 
 | Property | Type | Default | Description |

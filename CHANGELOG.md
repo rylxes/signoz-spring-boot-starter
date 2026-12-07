@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.0 (unreleased)
+
+### Added
+
+- **jPOS (ISO 8583) logs through SLF4J, masked by field number.** `SigNozJposLogListener` is a jPOS
+  `LogListener`: declare it in `deploy/00_logger.xml` (or add it to a logger in code) in place of
+  `SimpleLogListener` / `DailyLogListener`. Each jPOS event becomes **one** record on the
+  `SIGNOZ_JPOS` logger, instead of one record per XML line on stdout, with a one-line summary
+  (`ISO8583 send <realm> mti=0200 stan=… rrn=… tid=… fields={…}`) and `iso_event`, `iso_realm`,
+  `iso_mti`, `iso_stan`, `iso_rrn`, `iso_tid`, `iso_rc` in the MDC. ISO messages are masked on a
+  copy before they are written: fields 2, 35, 45, 102 and 103 keep the first six and last four
+  digits; 14, 36, 52, 53, 55, 96, 125 and 127.25 are wiped. Lists are set with `signoz.jpos.protect` /
+  `signoz.jpos.wipe` (validated at startup) or per listener in the jPOS XML. Payloads that cannot be
+  masked by field (for example a transaction manager `Context`) are left out unless
+  `signoz.jpos.include-other-payloads=true`. With `SIGNOZ_JPOS` at DEBUG the masked message is also
+  written as jPOS XML, in one record. jPOS 2.x is an optional dependency; nothing changes without it.
+  See [Logging → jPOS](docs/LOGGING.md#jpos-iso-8583-logs).
+
 ## 1.1.0
 
 ### Upgrading from 1.0.x

@@ -8,6 +8,7 @@ import io.signoz.springboot.properties.SigNozAuditProperties;
 import io.signoz.springboot.properties.SigNozDatabaseProperties;
 import io.signoz.springboot.properties.SigNozErrorProperties;
 import io.signoz.springboot.properties.SigNozGrpcProperties;
+import io.signoz.springboot.properties.SigNozJposProperties;
 import io.signoz.springboot.properties.SigNozLoggingProperties;
 import io.signoz.springboot.properties.SigNozMessagingProperties;
 import io.signoz.springboot.properties.SigNozOutboundProperties;
@@ -55,7 +56,8 @@ import org.springframework.context.annotation.Import;
         SigNozSamplingProperties.class,
         SigNozSqsProperties.class,
         SigNozGrpcProperties.class,
-        SigNozWebSocketProperties.class
+        SigNozWebSocketProperties.class,
+        SigNozJposProperties.class
 })
 @Import({
         SigNozLoggingAutoConfiguration.class,
@@ -72,6 +74,7 @@ import org.springframework.context.annotation.Import;
         SigNozSqsAutoConfiguration.class,
         SigNozGrpcAutoConfiguration.class,
         SigNozWebSocketAutoConfiguration.class,
+        SigNozJposAutoConfiguration.class,
         SigNozDatabaseAutoConfiguration.class,
         SigNozUserContextAutoConfiguration.class,
         SigNozAsyncAutoConfiguration.class,

@@ -213,7 +213,21 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- jPOS (optional — routes jPOS log events through SLF4J, masked) -->
+        <dependency>
+            <groupId>org.jpos</groupId>
+            <artifactId>jpos</artifactId>
+            <optional>true</optional>
+        </dependency>
+
         <!-- Test -->
+        <!-- jPOS's SimpleConfiguration needs SnakeYAML; applications have it through Spring Boot. -->
+        <dependency>
+            <groupId>org.yaml</groupId>
+            <artifactId>snakeyaml</artifactId>
+            <version>1.33</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
