@@ -408,15 +408,62 @@ public class MaskingRegistry {
             if (sb == null) {
                 sb = new StringBuilder(input.length());
             }
-            sb.append(input, copied, m.start("value")).append(strategy.mask(name, m.group("value")));
-            copied = m.end("value");
-            from = m.end();
+            int valueEnd = pattern == KV_PAIR
+                    ? multiWordValueEnd(input, m.start("name"), m.start("value"), m.end("value"))
+                    : m.end("value");
+            sb.append(input, copied, m.start("value"))
+                    .append(strategy.mask(name, input.substring(m.start("value"), valueEnd)));
+            copied = valueEnd;
+            from = Math.max(m.end(), valueEnd);
         }
         if (sb == null) {
             return input;
         }
         return sb.append(input, copied, input.length()).toString();
     }
+
+    /**
+     * Where the value of a sensitive {@code name=value} pair really ends. The pattern stops a value at
+     * the first space, which is right for form bodies and query strings but not for Lombok's
+     * {@code toString}, where {@code Payer(cardholder=ADA LOVELACE, terminalId=...)} would log
+     * {@code LOVELACE}. Inside such a structure (the pair follows {@code (}, <code>{</code> or a comma) the
+     * value runs on, across spaces and commas, until a character that cannot be part of it
+     * ({@code ; ) } ] " ' \ &} or a line break) or a comma that starts the next {@code name=} field.
+     * In free text ({@code login with password=x done}) the value still ends at the space.
+     */
+    private static int multiWordValueEnd(String input, int nameStart, int valueStart, int valueEnd) {
+        if (valueEnd > valueStart && input.charAt(valueStart) == '[') {
+            return valueEnd;  // a list, already matched to its closing bracket
+        }
+        int before = nameStart - 1;
+        while (before >= 0 && input.charAt(before) == ' ') {
+            before--;
+        }
+        if (before < 0 || "({,".indexOf(input.charAt(before)) < 0) {
+            return valueEnd;  // free text, not a toString or map rendering
+        }
+        int end = valueEnd;
+        while (end < input.length()) {
+            char c = input.charAt(end);
+            if (VALUE_TERMINATORS.indexOf(c) >= 0) {
+                break;
+            }
+            if (c == ',' && NEXT_FIELD.matcher(input).region(end, input.length()).lookingAt()) {
+                break;
+            }
+            end++;
+        }
+        // Trailing spaces before the terminator are not part of the value.
+        while (end > valueEnd && Character.isWhitespace(input.charAt(end - 1))) {
+            end--;
+        }
+        return end;
+    }
+
+    private static final String VALUE_TERMINATORS = ";)}]\"'\\&\r\n";
+
+    /** A comma followed by the next {@code name=} of a Lombok {@code toString} or a key/value list. */
+    private static final Pattern NEXT_FIELD = Pattern.compile(",\\s*[A-Za-z0-9_][\\w.-]{0,127}\\s*=");
 
     /**
      * {@code \"name\":\"value\"}, at any escape depth: the run of backslashes before the opening
