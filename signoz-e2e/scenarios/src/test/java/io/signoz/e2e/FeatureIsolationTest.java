@@ -483,7 +483,7 @@ class FeatureIsolationTest extends E2eTestBase {
         assertThat(pci).as("field-strategies wins over the profile").contains("\"cvv\":\"****************y\"");
         String iso = a.awaitJson(messageContains("iso payload"), 10_000, "iso line").get("message").toString();
         assertThat(iso).as("iso8583: field 2 keeps BIN and last four").contains("\"field-2\":\"506105******6567\"")
-                .as("iso8583: key material masked").contains("\"tmk\":\"***\"")
+                .as("iso8583: key material masked").contains("\"tmk\":\"***\"").doesNotContain("E2E-TMK-0001")
                 .as("iso8583: RRN readable").contains("\"37\":\"000000000042\"");
         assertHealthy(a);
     }
