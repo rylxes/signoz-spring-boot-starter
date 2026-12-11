@@ -200,6 +200,52 @@ class ProfilesAndObjectMaskingTest {
         }
     }
 
+    @Test
+    @DisplayName("the iso8583 profile masks key material and card fields by ISO number, in both key forms")
+    void iso8583Profile() {
+        SigNozLoggingProperties p = props();
+        p.setProfiles(Arrays.asList("iso8583"));
+        MaskingRegistry r = new MaskingRegistry(p);
+
+        for (String field : Arrays.asList(
+                "tmk", "tpk", "tsk", "zmk", "sessionKey", "compKey1", "compKey2",
+                "field53Tmk", "field53Tsk", "field53Tpk", "decryptedTmk", "keyUnderParent", "parentKey",
+                "14", "35", "36", "45", "52", "53", "55",
+                "field-14", "field-35", "field-36", "field-45", "field-52", "field-53", "field-55")) {
+            assertThat(r.mask(field, CANARY)).as("%s must be fully masked", field).isEqualTo("***");
+        }
+        // Field 2 is the PAN: BIN + last four, as the pci profile keeps it.
+        assertThat(r.mask("2", PAN)).isEqualTo("506105*********6567");
+        assertThat(r.mask("field-2", PAN)).isEqualTo("506105*********6567");
+        assertThat(r.mask("field2", PAN)).isEqualTo("506105*********6567");
+        // Identifiers support needs - must survive.
+        for (String field : Arrays.asList("11", "37", "41", "field-37", "terminalId", "4")) {
+            assertThat(r.isSensitiveField(field)).as("%s must stay readable", field).isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("iso8583 masks ISO field maps in JSON and in Map.toString()")
+    void iso8583ProfileInsideIsoFieldMaps() {
+        SigNozLoggingProperties p = props();
+        p.setProfiles(Arrays.asList("pci", "iso8583"));
+        MaskingRegistry r = new MaskingRegistry(p);
+
+        String json = r.maskJsonString("{\"2\":\"" + PAN + "\",\"37\":\"000000000042\",\"52\":\"" + CANARY + "\"}");
+        assertThat(json).contains("506105*********6567").contains("000000000042").doesNotContain(CANARY);
+
+        String map = r.maskJsonString("{2=" + PAN + ", 37=000000000042, 52=" + CANARY + "}");
+        assertThat(map).contains("506105*********6567").contains("000000000042").doesNotContain(CANARY);
+    }
+
+    @Test
+    @DisplayName("the unknown-profile error lists iso8583")
+    void unknownProfileErrorListsIso8583() {
+        SigNozLoggingProperties p = props();
+        p.setProfiles(Arrays.asList("iso"));
+        assertThatThrownBy(() -> new MaskingRegistry(p)).hasMessageContaining("iso8583");
+    }
+
     // --- ObjectMasker ---
 
     @Nested

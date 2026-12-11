@@ -35,10 +35,10 @@ public class SigNozWebProperties {
     private boolean logResponseBody = false;
 
     /**
-     * Whether to capture and log the request body.
-     * Defaults to {@code true} for POST/PUT/PATCH requests only.
+     * Whether to capture and log the request body of POST/PUT/PATCH requests. Default:
+     * {@code false}, since bodies are where card data, credentials and personal data travel.
      */
-    private boolean logRequestBody = true;
+    private boolean logRequestBody = false;
 
     /**
      * Maximum size of request/response body to include in the log entry.

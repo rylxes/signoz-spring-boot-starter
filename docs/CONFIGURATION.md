@@ -12,9 +12,9 @@ need to specify what you want to change.
 |----------|------|---------|-------------|
 | `signoz.enabled` | `boolean` | `true` | Master switch. Set to `false` to disable the entire starter without removing the dependency. |
 | `signoz.endpoint` | `String` | `http://localhost:4317` | OTLP endpoint: the SigNoz collector or SigNoz Cloud ingest URL, a Grafana Cloud OTLP gateway, or any OTLP receiver. See `signoz.exporter.*` for protocol and per-signal endpoints. |
-| `signoz.service-name` | `String` | `application` | Logical service name shown in SigNoz traces, logs, and metrics. |
+| `signoz.service-name` | `String` | `OTEL_SERVICE_NAME`, else `spring.application.name`, else `application` | Logical service name shown in SigNoz traces, logs, and metrics. Set it only when it should differ from those. |
 | `signoz.service-version` | `String` | `unknown` | Semantic version string attached to all telemetry (e.g. `1.2.3`). |
-| `signoz.environment` | `String` | `default` | Deployment environment tag (e.g. `production`, `staging`, `dev`). |
+| `signoz.environment` | `String` | the active Spring profiles (comma-separated), else `default` | Deployment environment tag (e.g. `production`, `staging`, `dev`). |
 | `signoz.headers` | `Map<String, String>` | `{}` | Custom headers sent with all OTLP export requests. Required for SigNoz Cloud authentication (e.g. `signoz-ingestion-key`). Ignored when the OpenTelemetry Java Agent is active. |
 
 ## Exporter properties (`signoz.exporter.*`)
@@ -63,7 +63,7 @@ These apply to whichever backend is active, Logback or Log4j2 (see [Logging](LOG
 | `signoz.logging.masked-field-suffixes` | `List<String>` | `token`, `secret`, `password`, `passwd`, `apikey`, `signature`, `privatekey` | Names ending in one of these are masked in full even when not listed (`auth_token`, `clientSecret`, `X-Amz-Signature`). Compared like field names. A field with its own entry keeps its own strategy. `[]` turns suffix matching off. |
 | `signoz.logging.custom-patterns` | `List<PatternConfig>` | `[]` | Additional regex-based masking rules applied to log messages. |
 | `signoz.logging.field-strategies` | `Map<String, String>` | `{}` | Per-field strategy: `full`, `partial:<prefix>:<suffix>`, `partial` (= `partial:2:2`) or `regex:<pattern>`. Wins over `masked-fields` and `profiles`. An invalid value fails startup. |
-| `signoz.logging.profiles` | `List<String>` | `[]` | Curated field sets: `pci` (card data; PAN keeps BIN and last four) and `pii` (government IDs, bank accounts, contact details, names). Applied on top of `masked-fields`. |
+| `signoz.logging.profiles` | `List<String>` | `[]` | Curated field sets: `pci` (card data; PAN keeps BIN and last four), `pii` (government IDs, bank accounts, contact details, names) and `iso8583` (terminal and zone keys, and card fields by ISO number such as `"35"` / `"field-35"`). Applied on top of `masked-fields`. |
 | `signoz.logging.include-mdc` | `boolean` | `true` | Whether to include the MDC context map (e.g. `requestId`, `trace_id`, `span_id`) in every log record. |
 | `signoz.logging.include-caller-data` | `boolean` | `false` | Whether to include caller class and line number. Useful for debugging; has a small performance cost. |
 
@@ -119,7 +119,7 @@ These apply to both servlet (`HttpLoggingFilter`) and WebFlux (`HttpLoggingWebFi
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `signoz.web.log-requests` | `boolean` | `true` | Whether to log all inbound HTTP requests. Set to `false` to disable `HttpLoggingFilter` entirely. |
-| `signoz.web.log-request-body` | `boolean` | `true` | Capture and log the request body for POST/PUT/PATCH requests. |
+| `signoz.web.log-request-body` | `boolean` | `false` | Capture and log the request body for POST/PUT/PATCH requests. Off by default since 1.3.0: bodies are where card data, credentials and personal data travel. |
 | `signoz.web.log-response-body` | `boolean` | `false` | Capture and log the response body. Disable for endpoints returning large payloads. |
 | `signoz.web.log-headers` | `boolean` | `false` | Include request headers in the log entry. Sensitive headers are masked automatically. |
 | `signoz.web.log-query-string` | `boolean` | `true` | Include query string parameters in the logged URI. Sensitive parameters are masked, including secrets nested in an encoded value such as an OAuth `redirect_uri`. |
@@ -339,7 +339,7 @@ signoz:
 
   web:
     log-requests: true
-    log-request-body: true
+    log-request-body: false
     log-response-body: false
     log-headers: false
     max-body-bytes: 4096

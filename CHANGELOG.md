@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.3.0
+
+### Upgrading
+
+- **`signoz.web.log-request-body` now defaults to `false`.** Request bodies are where card data,
+  credentials and personal data travel, so capturing them is opt-in. Set it to `true` to keep the
+  `requestBody=` part of the access log.
+- **`signoz.service-name` and `signoz.environment` are derived when unset.** The service name is
+  `OTEL_SERVICE_NAME` (what the OpenTelemetry agent exports under), else `spring.application.name`,
+  else `application` as before; the environment is the active Spring profiles, else `default` as
+  before. An explicit value, including `SIGNOZ_SERVICE_NAME` in the environment, still wins. Apps
+  that set neither but have `spring.application.name` will see that name instead of `application`.
+
+### Added
+
+- **`iso8583` masking profile.** For ISO 8583 integrations: terminal and zone keys (`tmk`, `tpk`, `tsk`,
+  `zmk`, `sessionKey`, ZMK components, field 53 key values, key-exchange values) are masked whole,
+  and card fields named by ISO number, as ISO field maps and their JSON name them (`"35"`,
+  `"field-35"`): 2 keeps BIN and last four; 14, 35, 36, 45, 52, 53 and 55 are masked whole.
+  `profiles: [pci, pii, iso8583]` replaces the per-service `field-strategies` lists such services needed.
+  See [Logging → Masking](docs/LOGGING.md#masking-sensitive-values).
+
+### Fixed
+
+- **Security: JSON escaped inside a log value was not masked.** A payload logged as a JSON string
+  (`"{\"token\":\"…\"}"`) or stored in a string field of another document
+  (`{"body":"{\"password\":\"…\"}"}`) reached the console and the export in clear, because the
+  `"name":"value"` pass only saw unescaped pairs. Escaped pairs are now masked by name, with the
+  field's own strategy, at any depth of escaping. Services that worked around this with a
+  `custom-patterns` regex can drop it.
+
 ## 1.2.1
 
 ### Fixed

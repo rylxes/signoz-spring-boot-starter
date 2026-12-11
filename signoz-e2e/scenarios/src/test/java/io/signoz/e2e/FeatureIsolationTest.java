@@ -318,7 +318,7 @@ class FeatureIsolationTest extends E2eTestBase {
 
     @Test
     void httpAccessLogRecordsEachRequestOnce() throws Exception {
-        ServiceProcess a = startSingle(only("signoz.web.log-requests", "true"));
+        ServiceProcess a = startSingle(only("signoz.web.log-requests", "true", "signoz.web.log-request-body", "true"));
 
         Http.get(a.baseUrl() + "/e2e/hello?name=dave");
         String body = "{\"order\":42,\"items\":[\"a\",\"b\"]}";
@@ -459,6 +459,8 @@ class FeatureIsolationTest extends E2eTestBase {
         assertThat(a.lines()).as("console").noneMatch(l -> l.contains(CANARY));
         assertThat(receiver().logs()).as("export").noneMatch(l -> String.valueOf(l.body).contains(CANARY)
                 || l.attributes.values().stream().anyMatch(v -> String.valueOf(v).contains(CANARY)));
+        assertThat(a.awaitJson(messageContains("nested payload"), 1000, "").get("message").toString())
+                .as("escaped JSON inside a JSON string").contains("alice").contains("\\\"password\\\":\\\"***\\\"");
         assertThat(a.jsonLines()).anyMatch(messageContains("password=***"))
                 .anyMatch(messageContains("Bearer ***"))
                 .anyMatch(messageContains("***-**-****"));
@@ -472,13 +474,17 @@ class FeatureIsolationTest extends E2eTestBase {
 
     @Test
     void maskingProfilesAndFieldStrategiesApply() throws Exception {
-        ServiceProcess a = startSingle(only("signoz.logging.mask-enabled", "true", "signoz.logging.profiles", "pci",
+        ServiceProcess a = startSingle(only("signoz.logging.mask-enabled", "true", "signoz.logging.profiles", "pci,iso8583",
                 "signoz.logging.field-strategies.cvv", "partial:0:1"));
 
         Http.get(a.baseUrl() + "/e2e/secrets?secret=" + CANARY);
         String pci = a.awaitJson(messageContains("pci payload"), 10_000, "pci line").get("message").toString();
         assertThat(pci).as("PAN keeps BIN and last four").contains("506105").contains("6567").doesNotContain("5061051234566567");
         assertThat(pci).as("field-strategies wins over the profile").contains("\"cvv\":\"****************y\"");
+        String iso = a.awaitJson(messageContains("iso payload"), 10_000, "iso line").get("message").toString();
+        assertThat(iso).as("iso8583: field 2 keeps BIN and last four").contains("\"field-2\":\"506105******6567\"")
+                .as("iso8583: key material masked").contains("\"tmk\":\"***\"").doesNotContain("E2E-TMK-0001")
+                .as("iso8583: RRN readable").contains("\"37\":\"000000000042\"");
         assertHealthy(a);
     }
 

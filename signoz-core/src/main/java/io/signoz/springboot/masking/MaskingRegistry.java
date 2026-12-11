@@ -365,8 +365,14 @@ public class MaskingRegistry {
         // Both passes find every name/value pair and look the name up, rather than searching for
         // each registered name: names are normalised and suffix-matched, so the set of sensitive
         // names is open-ended. One pass per shape is also cheaper than one per registered field.
+        // Escaped JSON first: a payload logged as a JSON string, or stored in a string field of
+        // another document, reads \"fieldName\":\"value\" (or deeper), which the plain pass
+        // below cannot see. Its values are rescanned, so a pair nested in a non-sensitive escaped
+        // value ({\"body\":\"{\\\"tmk\\\":...}\"}) is still found.
+        String result = maskPairs(ESCAPED_JSON_PAIR, json, true);
+
         // "fieldName":"value" or "fieldName": "value"
-        String result = maskPairs(JSON_PAIR, json, true);
+        result = maskPairs(JSON_PAIR, result, false);
 
         // Then the `field=value` form. This covers two shapes JSON matching misses entirely:
         // application/x-www-form-urlencoded bodies (the conventional OAuth2 token request) and
@@ -378,41 +384,56 @@ public class MaskingRegistry {
     }
 
     /**
-     * Replaces the value of every pair whose name is sensitive. In both patterns group 1 is the text
-     * from the start of the pair up to the value, group 2 the name, group 3 the value and, for JSON,
-     * group 4 the closing quote.
+     * Replaces the value of every pair whose name is sensitive. Every pattern has the named groups
+     * {@code name} and {@code value}; the text around them is copied unchanged.
+     *
+     * @param rescanValues whether the value of a non-sensitive pair is searched for further pairs.
+     *                     Needed for escaped JSON, whose values can hold more deeply escaped JSON.
      */
-    private String maskPairs(Pattern pattern, String input, boolean json) {
+    private String maskPairs(Pattern pattern, String input, boolean rescanValues) {
         Matcher m = pattern.matcher(input);
-        StringBuffer sb = null;
-        while (m.find()) {
-            String name = m.group(2);
+        StringBuilder sb = null;
+        int copied = 0;
+        int from = 0;
+        while (from <= input.length() && m.find(from)) {
+            String name = m.group("name");
             MaskingStrategy strategy = strategyFor(name);
             if (strategy == null) {
+                from = rescanValues ? m.start("value") : m.end();
+                if (from == m.start() && from == m.end()) {
+                    from++;
+                }
                 continue;
             }
             if (sb == null) {
-                sb = new StringBuffer(input.length());
+                sb = new StringBuilder(input.length());
             }
-            String masked = m.group(1) + strategy.mask(name, m.group(3)) + (json ? m.group(4) : "");
-            // quoteReplacement is required: appendReplacement treats '$' and '\' in the
-            // replacement as group syntax, so a secret or field name containing either would
-            // throw (dropping the whole masking pass) or splice in unintended text.
-            m.appendReplacement(sb, Matcher.quoteReplacement(masked));
+            sb.append(input, copied, m.start("value")).append(strategy.mask(name, m.group("value")));
+            copied = m.end("value");
+            from = m.end();
         }
         if (sb == null) {
             return input;
         }
-        m.appendTail(sb);
-        return sb.toString();
+        return sb.append(input, copied, input.length()).toString();
     }
+
+    /**
+     * {@code \"name\":\"value\"}, at any escape depth: the run of backslashes before the opening
+     * quote is captured and must repeat before every quote of the pair. The value ends at a quote
+     * preceded by exactly that run, so an escaped quote inside the value (preceded by more
+     * backslashes) does not end it early.
+     */
+    private static final Pattern ESCAPED_JSON_PAIR = Pattern.compile(
+            "(?<esc>\\\\+)\"(?<name>[^\"\\\\\\r\\n]{1,128})\\k<esc>\"\\s*:\\s*\\k<esc>\""
+                    + "(?<value>.*?)(?<!\\\\)\\k<esc>\"");
 
     /**
      * {@code "name":"value"}. The name is any run of up to 128 characters without a quote,
      * backslash or line break; the value runs to the next quote, as before.
      */
     private static final Pattern JSON_PAIR = Pattern.compile(
-            "(\"([^\"\\\\\\r\\n]{1,128})\"\\s*:\\s*\")(.*?)(\")");
+            "\"(?<name>[^\"\\\\\\r\\n]{1,128})\"\\s*:\\s*\"(?<value>.*?)\"");
 
     /**
      * {@code name=value} where the name stands alone.
@@ -426,5 +447,5 @@ public class MaskingRegistry {
      * first element.
      */
     private static final Pattern KV_PAIR = Pattern.compile(
-            "(?<![\\w.-])((\\w[\\w.-]{0,127})\\s*=\\s*)(\\[[^\\]\\r\\n]*\\]|[^&\\s,;)\"'}\\]]*)");
+            "(?<![\\w.-])(?<name>\\w[\\w.-]{0,127})\\s*=\\s*(?<value>\\[[^\\]\\r\\n]*\\]|[^&\\s,;)\"'}\\]]*)");
 }

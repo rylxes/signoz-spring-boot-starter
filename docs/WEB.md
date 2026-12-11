@@ -42,13 +42,15 @@ signoz:
       - /metrics
 ```
 
-**Turn off body capture** on high-volume services:
+**Body capture** is off by default (since 1.3.0), because bodies are where card data, credentials
+and personal data travel. Captured bodies are masked like any other payload. Turn it on where you
+need it:
 
 ```yaml
 signoz:
   web:
-    log-request-body: false   # default: true
-    log-response-body: false  # default: false
+    log-request-body: true    # default: false
+    log-response-body: true   # default: false
 ```
 
 Turn the access log off entirely with `signoz.web.log-requests: false`.

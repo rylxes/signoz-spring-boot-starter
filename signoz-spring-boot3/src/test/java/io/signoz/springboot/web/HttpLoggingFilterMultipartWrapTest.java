@@ -25,8 +25,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 class HttpLoggingFilterMultipartWrapTest {
 
     private final HttpLoggingFilter filter = new HttpLoggingFilter(
-            new SigNozWebProperties(),
+            requestBodyLoggingOn(),
             new MaskingRegistry(new SigNozLoggingProperties()));
+
+    /** Body caching only matters with request-body logging on, which is opt-in since 1.3.0. */
+    private static SigNozWebProperties requestBodyLoggingOn() {
+        SigNozWebProperties props = new SigNozWebProperties();
+        props.setLogRequestBody(true);
+        return props;
+    }
 
     private ServletRequest requestPassedDownstream(MockHttpServletRequest request) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();

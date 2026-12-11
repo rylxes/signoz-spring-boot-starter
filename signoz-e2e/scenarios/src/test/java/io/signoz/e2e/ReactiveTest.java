@@ -59,7 +59,7 @@ class ReactiveTest extends E2eTestBase {
 
     @Test
     void accessLogUsesTheStatusTheResponseCarried() throws Exception {
-        ServiceProcess a = startSingle(only("signoz.web.log-requests", "true"));
+        ServiceProcess a = startSingle(only("signoz.web.log-requests", "true", "signoz.web.log-request-body", "true"));
 
         Http.get(a.baseUrl() + "/e2e/hello?name=flux");
         Http.get(a.baseUrl() + "/e2e/nope");

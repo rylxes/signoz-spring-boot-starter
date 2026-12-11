@@ -184,11 +184,22 @@ and `pii` (government IDs such as SSN, BVN, NIN, tax and passport numbers; bank 
 email, phone and address; date of birth; personal names). Profiles are applied on top of
 `masked-fields`, and `field-strategies` wins over both.
 
+`iso8583` is for ISO 8583 integrations: terminal and zone keys (`tmk`, `tpk`, `tsk`, `zmk`,
+`sessionKey`, `compKey1`, `compKey2`, `field53Tmk`/`Tsk`/`Tpk`, `decryptedTmk`, `keyUnderParent`,
+`parentKey`) are masked whole, and so are card fields named by ISO number, as ISO field maps and
+their JSON name them (`"35"`, `"field-35"`): 14, 35, 36, 45, 52, 53 and 55. Field 2 (the PAN)
+keeps BIN and last four. It is opt-in because bare numeric names would mask unrelated values in
+other applications.
+
 ```yaml
 signoz:
   logging:
-    profiles: [pci, pii]
+    profiles: [pci, pii]          # a card processor talking ISO 8583 adds iso8583
 ```
+
+**Escaped JSON.** A JSON document logged as a string, or stored in a string field of another
+document, reaches the log escaped: `{"body":"{\"token\":\"…\"}"}`. Its pairs are masked by name like
+any others, at any depth of escaping, so no custom pattern is needed for them.
 
 **Custom patterns** mask text in free-form messages:
 

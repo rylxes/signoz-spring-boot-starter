@@ -17,6 +17,10 @@ public class SecretsLogger {
         log.info("bearer header Authorization: Bearer {}", canary);
         log.info("card 4111 1111 1111 1111 and ssn 123-45-6789");
         log.info("pci payload {}", "{\"cardPan\":\"5061051234566567\",\"cvv\":\"" + canary + "\"}");
+        // A JSON document stored as a string inside another: the inner pair arrives escaped.
+        log.info("nested payload {}", "{\"body\":\"{\\\"user\\\":\\\"alice\\\",\\\"password\\\":\\\"" + canary + "\\\"}\"}");
+        // Not the canary: tmk is only masked with the iso8583 profile, which most scenarios leave off.
+        log.info("iso payload {}", "{\"field-2\":\"5061051234566567\",\"37\":\"000000000042\",\"tmk\":\"E2E-TMK-0001\"}");
         if (ClassUtils.isPresent("ch.qos.logback.classic.Logger", null)) {
             log.info("structured {}", StructuredArguments.kv("api_token", canary));
         }
