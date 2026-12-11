@@ -44,6 +44,18 @@ public final class MaskingProfiles {
      */
     public static final String PII = "pii";
 
+    /**
+     * Key material and card fields as ISO 8583 integrations name them: terminal and zone keys, the
+     * field 53 key values and ZMK components, and the card fields by ISO number ({@code "35"}, and
+     * {@code "field-35"} / {@code field35}), which is how ISO field maps and their JSON log.
+     *
+     * <p>Field 2 (PAN) keeps its BIN and last four, as in {@link #PCI}. Fields 14 (expiry), 35, 36 and
+     * 45 (track data), 52 (PIN block), 53 (security control, key data) and 55 (ICC) are masked whole.
+     * Opt-in rather than part of {@code pci}: bare numeric names would mask unrelated values in an
+     * application that is not an ISO 8583 integration ({@code attempt 2=...}).
+     */
+    public static final String ISO8583 = "iso8583";
+
     private static final Map<String, Map<String, MaskingStrategy>> PROFILES;
 
     static {
@@ -109,10 +121,30 @@ public final class MaskingProfiles {
             pii.put(field, full);
         }
 
+        Map<String, MaskingStrategy> iso8583 = new LinkedHashMap<String, MaskingStrategy>();
+
+        // Terminal and zone keys, their field 53 values, ZMK components and key-exchange values.
+        for (String field : new String[]{
+                "tmk", "tpk", "tsk", "zmk", "sessionkey", "compkey1", "compkey2",
+                "field53tmk", "field53tsk", "field53tpk",
+                "decryptedtmk", "keyunderparent", "parentkey"}) {
+            iso8583.put(field, full);
+        }
+
+        // Card fields by ISO number. Names are normalised without '-', so "field2" also covers
+        // "field-2" and "field_2".
+        iso8583.put("2", pan);
+        iso8583.put("field2", pan);
+        for (String number : new String[]{"14", "35", "36", "45", "52", "53", "55"}) {
+            iso8583.put(number, full);
+            iso8583.put("field" + number, full);
+        }
+
         Map<String, Map<String, MaskingStrategy>> all =
                 new LinkedHashMap<String, Map<String, MaskingStrategy>>();
         all.put(PCI, Collections.unmodifiableMap(pci));
         all.put(PII, Collections.unmodifiableMap(pii));
+        all.put(ISO8583, Collections.unmodifiableMap(iso8583));
         PROFILES = Collections.unmodifiableMap(all);
     }
 
