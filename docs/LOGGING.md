@@ -145,7 +145,7 @@ entries. It never changes the values your code sees. Switch it off entirely with
 
 **How names match.** Names are compared ignoring case, `_`, `-` and `.`, so `access_token` also
 covers `accessToken` and `access-token`. Any other name *ending* in `token`, `secret`, `password`,
-`passwd`, `apikey`, `signature` or `privatekey` is masked too (`auth_token`, `clientSecret`,
+`passwd`, `apikey`, `signature`, `privatekey` or `secretkey` is masked too (`auth_token`, `clientSecret`,
 `X-Amz-Signature`); names that only start with or contain those words (`tokenType`,
 `passwordPolicy`) stay visible. Change the endings with `signoz.logging.masked-field-suffixes`, or
 set it to `[]` to turn suffix matching off. Pagination cursors such as `nextPageToken` are masked
@@ -181,7 +181,8 @@ signoz:
 **Curated profiles.** `signoz.logging.profiles` adds field sets for common compliance needs:
 `pci` (card numbers keep BIN and last four; PIN, track, chip data, CVV and expiry are masked whole)
 and `pii` (government IDs such as SSN, BVN, NIN, tax and passport numbers; bank account numbers;
-email, phone and address; date of birth; personal names). Profiles are applied on top of
+email, phone and address; date of birth; personal names; and any name ending in `email`, `phone`, `phoneNo`,
+`phoneNumber`, `accountName` or, keeping the last four, `accountNumber`). Profiles are applied on top of
 `masked-fields`, and `field-strategies` wins over both.
 
 `iso8583` is for ISO 8583 integrations: terminal and zone keys (`tmk`, `tpk`, `tsk`, `zmk`,
@@ -198,8 +199,10 @@ signoz:
 ```
 
 **Multi-word values.** In `name=value` text as Lombok's `toString` and `Map.toString()` write it
-(`Payer(cardholder=ADA LOVELACE, terminalId=…)`), a sensitive value is masked up to the next `name=` field
-or closing bracket, so both words are masked. In free text a value still ends at the first space.
+(`Payer(cardholder=ADA LOVELACE, terminalId=…)`, records' `Name[…]` too), a sensitive value is masked up to
+the next `name=` field or closing bracket, so both words are masked, including the first field of a nested
+object. In free text, names and addresses (fields ending in `name`, `holder` or `address`) are masked up to the
+next `, ; )` or line end; other values end at the first space.
 
 **Escaped JSON.** A JSON document logged as a string, or stored in a string field of another
 document, reaches the log escaped: `{"body":"{\"token\":\"…\"}"}`. Its pairs are masked by name like

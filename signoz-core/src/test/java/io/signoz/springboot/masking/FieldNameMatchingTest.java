@@ -158,4 +158,12 @@ class FieldNameMatchingTest {
         assertThat(MaskingRegistry.normalizeFieldName("X-Amz.Signature_v4")).isEqualTo("xamzsignaturev4");
         assertThat(MaskingRegistry.normalizeFieldName(null)).isNull();
     }
+
+    @Test
+    void namesEndingInSecretKeyAreMaskedByDefault() {
+        io.signoz.springboot.properties.SigNozLoggingProperties p = new io.signoz.springboot.properties.SigNozLoggingProperties();
+        MaskingRegistry r = new MaskingRegistry(p);
+        org.assertj.core.api.Assertions.assertThat(r.isSensitiveField("awsSecretKey")).isTrue();
+        org.assertj.core.api.Assertions.assertThat(r.isSensitiveField("middleware_secret_key")).isTrue();
+    }
 }

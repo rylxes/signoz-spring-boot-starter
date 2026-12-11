@@ -24,17 +24,27 @@
 
 - **More names in `pci` and `pii`.** `pci` now also masks `cardholder`, `expiry`, `cardExpiry` and `cardData`;
   `pii` masks `senderName`, `payerName`, `customerEmail`, `customerPhone`, `customerPhoneNumber`, `mobileNo` and
-  `mobileNumber`, and keeps the last four of `senderAccountNumber`. Services were listing these in
-  `field-strategies`.
+  `mobileNumber` and `recipientName`, and keeps the last four of `senderAccountNumber`. Services were listing
+  these in `field-strategies`.
+- **`pii` also matches name endings.** Any field whose name ends in `email`, `phone`, `phoneNo`, `phoneNumber` or
+  `accountName` is masked in full, and one ending in `accountNumber` keeps its last four (`senderEmail`,
+  `invoicePayerPhoneNo`, `crAccountName`, `settlementAccountNumber`). Exact names, `field-strategies` and
+  `masked-fields` still win.
+- **`secretkey` joins the default `masked-field-suffixes`**, so `awsSecretKey` and `middleware_secret_key` are
+  masked without listing them.
 
 ### Fixed
 
 - **Security: multi-word values in `name=value` text were masked only up to the first space.** Lombok's
   `toString` writes `Payer(cardholder=ADA LOVELACE, terminalId=…)`, and `LOVELACE` was logged. Inside such a
-  structure (the pair follows `(`, `{` or a comma) the value of a sensitive pair now runs across spaces and
-  commas until `; ) } ] " ' \ &`, a line break or a comma that starts the next `name=` field. In free text
-  and form bodies a value still ends at the space or `&`. Services that carried a "multi-word-names"
-  `custom-patterns` regex can drop it.
+  structure (the pair follows `(`, `{`, `[` or a comma, which also covers records and `Map.toString()`) the
+  value of a sensitive pair now runs across spaces and commas until `; ) } ] " ' \ &`, a line break or a
+  comma that starts the next `name=` field. In free text the same applies to names and addresses (fields
+  ending in `name`, `holder` or `address`); other values, such as `password=x done`, still end at the space.
+  Services that carried a "multi-word-names" `custom-patterns` regex can drop it.
+- **Security: the first field of a nested `toString` was not masked.** In `Request(customer=Customer(email=x,
+  …))` the outer, non-sensitive pair took `Customer(email=x` as its value and the inner pair was never
+  looked at. Values of non-sensitive `name=value` pairs are now searched for further pairs.
 - **Security: JSON escaped inside a log value was not masked.** A payload logged as a JSON string
   (`"{\"token\":\"…\"}"`) or stored in a string field of another document
   (`{"body":"{\"password\":\"…\"}"}`) reached the console and the export in clear, because the
