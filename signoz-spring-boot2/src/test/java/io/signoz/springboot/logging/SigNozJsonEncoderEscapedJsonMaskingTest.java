@@ -62,6 +62,21 @@ class SigNozJsonEncoderEscapedJsonMaskingTest {
     }
 
     @Test
+    void jsonPayloadLoggedAsAJsonStringHasSensitiveFieldMasked() throws Exception {
+        // A payload serialised twice: the message carries "{\"token\":\"...\"}", which LogstashEncoder
+        // escapes once more. Un-escaping the message one level still leaves escaped JSON.
+        start(new MaskingRegistry(new SigNozLoggingProperties()));
+        String doubleEncoded = JSON.writeValueAsString(jsonObject("user", "alice", "token", CANARY));
+
+        String line = encode(event("payload {}", new Object[]{doubleEncoded}, null));
+
+        assertThat(line).doesNotContain(CANARY);
+        assertThat(line).contains("alice");
+        assertThat(JSON.readTree(line).get("message").asText())
+                .isEqualTo("payload " + JSON.writeValueAsString(jsonObject("user", "alice", "token", "***")));
+    }
+
+    @Test
     void jsonPayloadInMdcValueHasSensitiveFieldMasked() throws Exception {
         start(new MaskingRegistry(new SigNozLoggingProperties()));
 
