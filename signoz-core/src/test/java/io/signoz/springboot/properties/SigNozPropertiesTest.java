@@ -31,6 +31,12 @@ class SigNozPropertiesTest {
     }
 
     @Test
+    void requestBodiesAreNotLoggedByDefault() {
+        // Bodies are where card data, credentials and personal data travel; logging them is opt-in.
+        assertThat(new SigNozProperties().getWeb().isLogRequestBody()).isFalse();
+    }
+
+    @Test
     void defaultLoggingPropertiesNotNull() {
         assertThat(new SigNozProperties().getLogging()).isNotNull();
     }

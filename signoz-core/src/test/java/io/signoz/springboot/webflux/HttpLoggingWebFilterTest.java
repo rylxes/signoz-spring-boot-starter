@@ -40,6 +40,7 @@ class HttpLoggingWebFilterTest {
     @BeforeEach
     void setUp() {
         webProps = new SigNozWebProperties();
+        webProps.setLogRequestBody(true);
         webProps.setLogResponseBody(true);
         filter = new HttpLoggingWebFilter(webProps, new MaskingRegistry(new SigNozLoggingProperties()));
 
