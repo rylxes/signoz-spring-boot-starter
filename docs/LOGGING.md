@@ -197,6 +197,10 @@ signoz:
     profiles: [pci, pii]          # a card processor talking ISO 8583 adds iso8583
 ```
 
+**Multi-word values.** In `name=value` text as Lombok's `toString` and `Map.toString()` write it
+(`Payer(cardholder=ADA LOVELACE, terminalId=…)`), a sensitive value is masked up to the next `name=` field
+or closing bracket, so both words are masked. In free text a value still ends at the first space.
+
 **Escaped JSON.** A JSON document logged as a string, or stored in a string field of another
 document, reaches the log escaped: `{"body":"{\"token\":\"…\"}"}`. Its pairs are masked by name like
 any others, at any depth of escaping, so no custom pattern is needed for them.

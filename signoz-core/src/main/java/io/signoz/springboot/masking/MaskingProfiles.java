@@ -79,12 +79,16 @@ public final class MaskingProfiles {
         pci.put("iccdata", full);
         pci.put("cardexpirydate", full);
         pci.put("expirydate", full);
+        pci.put("expiry", full);
+        pci.put("cardexpiry", full);
+        pci.put("carddata", full);
         pci.put("cvv", full);
         pci.put("cvv2", full);
         pci.put("cardpinenc", full);
 
         // Cardholder data.
         pci.put("cardholdername", full);
+        pci.put("cardholder", full);
 
         // Credentials and secrets that travel with card traffic.
         pci.put("secretkey", full);
@@ -110,14 +114,17 @@ public final class MaskingProfiles {
         pii.put("account_number", accountNumber);
         pii.put("originatoraccountnumber", accountNumber);
         pii.put("destinationaccountnumber", accountNumber);
+        pii.put("senderaccountnumber", accountNumber);
 
         // Contact details and names.
         for (String field : new String[]{
                 "email", "emailaddress", "merchantemail",
                 "phone", "phonenumber", "msisdn", "merchantphone",
+                "customeremail", "customerphone", "customerphonenumber", "mobileno", "mobilenumber",
                 "address", "merchantaddress", "residentialaddress",
                 "dateofbirth", "dob",
-                "accountname", "customername", "firstname", "lastname", "originatorname"}) {
+                "accountname", "customername", "firstname", "lastname", "originatorname",
+                "sendername", "payername"}) {
             pii.put(field, full);
         }
 

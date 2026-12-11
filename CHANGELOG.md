@@ -22,8 +22,19 @@
   `profiles: [pci, pii, iso8583]` replaces the per-service `field-strategies` lists such services needed.
   See [Logging → Masking](docs/LOGGING.md#masking-sensitive-values).
 
+- **More names in `pci` and `pii`.** `pci` now also masks `cardholder`, `expiry`, `cardExpiry` and `cardData`;
+  `pii` masks `senderName`, `payerName`, `customerEmail`, `customerPhone`, `customerPhoneNumber`, `mobileNo` and
+  `mobileNumber`, and keeps the last four of `senderAccountNumber`. Services were listing these in
+  `field-strategies`.
+
 ### Fixed
 
+- **Security: multi-word values in `name=value` text were masked only up to the first space.** Lombok's
+  `toString` writes `Payer(cardholder=ADA LOVELACE, terminalId=…)`, and `LOVELACE` was logged. Inside such a
+  structure (the pair follows `(`, `{` or a comma) the value of a sensitive pair now runs across spaces and
+  commas until `; ) } ] " ' \ &`, a line break or a comma that starts the next `name=` field. In free text
+  and form bodies a value still ends at the space or `&`. Services that carried a "multi-word-names"
+  `custom-patterns` regex can drop it.
 - **Security: JSON escaped inside a log value was not masked.** A payload logged as a JSON string
   (`"{\"token\":\"…\"}"`) or stored in a string field of another document
   (`{"body":"{\"password\":\"…\"}"}`) reached the console and the export in clear, because the

@@ -201,6 +201,21 @@ class ProfilesAndObjectMaskingTest {
     }
 
     @Test
+    @DisplayName("pci and pii cover the card and payer names services had to list themselves")
+    void pciAndPiiCoverCommonServiceNames() {
+        SigNozLoggingProperties p = props();
+        p.setProfiles(Arrays.asList("pci", "pii"));
+        MaskingRegistry r = new MaskingRegistry(p);
+
+        for (String field : Arrays.asList("cardholder", "expiry", "cardExpiry", "cardData",
+                "senderName", "payerName", "customerEmail", "customerPhone", "customerPhoneNumber",
+                "mobileNo", "mobileNumber")) {
+            assertThat(r.mask(field, CANARY)).as("%s must be fully masked", field).isEqualTo("***");
+        }
+        assertThat(r.mask("senderAccountNumber", "0123456789")).isEqualTo("******6789");
+    }
+
+    @Test
     @DisplayName("the iso8583 profile masks key material and card fields by ISO number, in both key forms")
     void iso8583Profile() {
         SigNozLoggingProperties p = props();
