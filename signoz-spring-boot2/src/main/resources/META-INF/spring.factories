@@ -1,2 +1,4 @@
 org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
   io.signoz.springboot.autoconfigure.SigNozAutoConfiguration
+org.springframework.boot.env.EnvironmentPostProcessor=\
+  io.signoz.springboot.properties.SigNozDefaultsEnvironmentPostProcessor
