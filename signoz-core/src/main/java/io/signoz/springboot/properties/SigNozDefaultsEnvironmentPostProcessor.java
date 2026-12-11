@@ -35,12 +35,24 @@ public class SigNozDefaultsEnvironmentPostProcessor implements EnvironmentPostPr
         Map<String, Object> defaults = new LinkedHashMap<String, Object>();
         // A placeholder, resolved when bound, so a name set by a later property source still counts.
         defaults.put("signoz.service-name", "${otel.service.name:${spring.application.name:application}}");
-        String[] profiles = environment.getActiveProfiles();
+        String[] profiles = activeProfiles(environment);
         if (profiles.length > 0) {
             defaults.put("signoz.environment", String.join(",", profiles));
         }
         environment.getPropertySources().remove(PROPERTY_SOURCE_NAME);
         environment.getPropertySources().addLast(new MapPropertySource(PROPERTY_SOURCE_NAME, defaults));
+    }
+
+    /**
+     * The active profiles, or none when {@code spring.profiles.active} cannot be resolved (an unset
+     * placeholder): a diagnostic tag must never be the reason an application fails to start.
+     */
+    private static String[] activeProfiles(ConfigurableEnvironment environment) {
+        try {
+            return environment.getActiveProfiles();
+        } catch (IllegalArgumentException unresolvable) {
+            return new String[0];
+        }
     }
 
     @Override

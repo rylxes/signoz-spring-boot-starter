@@ -83,6 +83,13 @@ class SigNozDefaultsEnvironmentPostProcessorTest {
     }
 
     @Test
+    void anUnresolvableActiveProfileLeavesTheEnvironmentAtItsDefault() {
+        // A diagnostic tag must never be the reason an application fails to start.
+        assertThat(bind(map("spring.profiles.active", "${app.profile}"), Collections.<String, Object>emptyMap())
+                .getEnvironment()).isEqualTo("default");
+    }
+
+    @Test
     void defaultsAreTheLowestPrecedenceSource() {
         StandardEnvironment env = environment(map(), Collections.<String, Object>emptyMap());
         assertThat(env.getPropertySources().stream().reduce((first, second) -> second).get().getName())
