@@ -50,6 +50,31 @@ class MaskingRegistryMultiWordValueTest {
     }
 
     @Test
+    @DisplayName("the first field of a nested toString is masked even when the parent field is not sensitive")
+    void firstFieldOfANestedObjectIsMasked() {
+        String masked = registry().maskJsonString("Request(customer=Customer(email=" + CANARY + "@x.test, id=7), "
+                + "senderDetails=SenderDetails[senderName=ADA " + CANARY + ", ref=R1], amount=100)");
+        assertThat(masked).doesNotContain(CANARY).contains("id=7").contains("ref=R1").contains("amount=100");
+    }
+
+    @Test
+    @DisplayName("a multi-word name or address in free text is masked whole; a secret still ends at the space")
+    void freeTextNamesAreMaskedWhole() {
+        MaskingRegistry r = registry();
+        assertThat(r.maskJsonString("payment by cardholder=ADA " + CANARY + " LOVELACE; rrn=000042"))
+                .doesNotContain(CANARY).doesNotContain("LOVELACE").contains("rrn=000042");
+        assertThat(r.maskJsonString("sent to customerName=ADA " + CANARY)).doesNotContain(CANARY);
+        assertThat(r.maskJsonString("login with password=" + CANARY + " done")).doesNotContain(CANARY).endsWith(" done");
+    }
+
+    @Test
+    @DisplayName("a record's toString (Name[field=...]) gets the same treatment as Lombok's")
+    void recordToStringIsMaskedWhole() {
+        String masked = registry().maskJsonString("SenderDetails[senderName=ADA " + CANARY + ", ref=R1]");
+        assertThat(masked).doesNotContain(CANARY).contains("ref=R1");
+    }
+
+    @Test
     @DisplayName("non-sensitive multi-word values are left alone")
     void nonSensitiveMultiWordValuesAreUnchanged() {
         String line = "Merchant(merchantName=FLW TEST STORE, terminalId=2FLW0001)";
