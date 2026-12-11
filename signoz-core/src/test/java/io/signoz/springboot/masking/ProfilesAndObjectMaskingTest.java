@@ -222,7 +222,7 @@ class ProfilesAndObjectMaskingTest {
         p.setProfiles(Arrays.asList("pii"));
         MaskingRegistry r = new MaskingRegistry(p);
 
-        for (String field : Arrays.asList("recipientName", "senderEmail", "linking_email", "invoicePayerEmail", "agentPhone",
+        for (String field : Arrays.asList("recipientName", "fullName", "customerPhoneNum", "senderEmail", "linking_email", "invoicePayerEmail", "agentPhone",
                 "invoicePayerPhoneNo", "beneficiaryPhoneNumber", "crAccountName", "customAccountName")) {
             assertThat(r.mask(field, CANARY)).as("%s must be fully masked", field).isEqualTo("***");
         }

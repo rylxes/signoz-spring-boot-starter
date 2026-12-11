@@ -145,7 +145,8 @@ entries. It never changes the values your code sees. Switch it off entirely with
 
 **How names match.** Names are compared ignoring case, `_`, `-` and `.`, so `access_token` also
 covers `accessToken` and `access-token`. Any other name *ending* in `token`, `secret`, `password`,
-`passwd`, `apikey`, `signature`, `privatekey` or `secretkey` is masked too (`auth_token`, `clientSecret`,
+`passwd`, `apikey`, `signature`, `privatekey`, `secretkey`, `encryptionkey`, `aeskey` or `authorization` is
+masked too (`auth_token`, `clientSecret`,
 `X-Amz-Signature`); names that only start with or contain those words (`tokenType`,
 `passwordPolicy`) stay visible. Change the endings with `signoz.logging.masked-field-suffixes`, or
 set it to `[]` to turn suffix matching off. Pagination cursors such as `nextPageToken` are masked
@@ -182,7 +183,7 @@ signoz:
 `pci` (card numbers keep BIN and last four; PIN, track, chip data, CVV and expiry are masked whole)
 and `pii` (government IDs such as SSN, BVN, NIN, tax and passport numbers; bank account numbers;
 email, phone and address; date of birth; personal names; and any name ending in `email`, `phone`, `phoneNo`,
-`phoneNumber`, `accountName` or, keeping the last four, `accountNumber`). Profiles are applied on top of
+`phoneNum`, `phoneNumber`, `accountName` or, keeping the last four, `accountNumber`). Profiles are applied on top of
 `masked-fields`, and `field-strategies` wins over both.
 
 `iso8583` is for ISO 8583 integrations: terminal and zone keys (`tmk`, `tpk`, `tsk`, `zmk`,

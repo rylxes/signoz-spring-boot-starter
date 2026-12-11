@@ -165,5 +165,8 @@ class FieldNameMatchingTest {
         MaskingRegistry r = new MaskingRegistry(p);
         org.assertj.core.api.Assertions.assertThat(r.isSensitiveField("awsSecretKey")).isTrue();
         org.assertj.core.api.Assertions.assertThat(r.isSensitiveField("middleware_secret_key")).isTrue();
+        for (String name : new String[]{"encryptionKey", "merchant_aes_key", "merchantAuthorization"}) {
+            org.assertj.core.api.Assertions.assertThat(r.isSensitiveField(name)).as(name).isTrue();
+        }
     }
 }

@@ -24,14 +24,14 @@
 
 - **More names in `pci` and `pii`.** `pci` now also masks `cardholder`, `expiry`, `cardExpiry` and `cardData`;
   `pii` masks `senderName`, `payerName`, `customerEmail`, `customerPhone`, `customerPhoneNumber`, `mobileNo` and
-  `mobileNumber` and `recipientName`, and keeps the last four of `senderAccountNumber`. Services were listing
+  `mobileNumber`, `recipientName` and `fullName`, and keeps the last four of `senderAccountNumber`. Services were listing
   these in `field-strategies`.
-- **`pii` also matches name endings.** Any field whose name ends in `email`, `phone`, `phoneNo`, `phoneNumber` or
+- **`pii` also matches name endings.** Any field whose name ends in `email`, `phone`, `phoneNo`, `phoneNum`, `phoneNumber` or
   `accountName` is masked in full, and one ending in `accountNumber` keeps its last four (`senderEmail`,
   `invoicePayerPhoneNo`, `crAccountName`, `settlementAccountNumber`). Exact names, `field-strategies` and
   `masked-fields` still win.
-- **`secretkey` joins the default `masked-field-suffixes`**, so `awsSecretKey` and `middleware_secret_key` are
-  masked without listing them.
+- **`secretkey`, `encryptionkey`, `aeskey` and `authorization` join the default `masked-field-suffixes`**, so
+  `awsSecretKey`, `encryptionKey` and `merchantAuthorization` are masked without listing them.
 
 ### Fixed
 

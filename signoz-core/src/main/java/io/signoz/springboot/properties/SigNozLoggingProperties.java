@@ -70,7 +70,8 @@ public class SigNozLoggingProperties {
      * suffix matching off.
      */
     private List<String> maskedFieldSuffixes = new ArrayList<>(Arrays.asList(
-            "token", "secret", "password", "passwd", "apikey", "signature", "privatekey", "secretkey"
+            "token", "secret", "password", "passwd", "apikey", "signature", "privatekey", "secretkey", "encryptionkey",
+            "aeskey", "authorization"
     ));
 
     /**

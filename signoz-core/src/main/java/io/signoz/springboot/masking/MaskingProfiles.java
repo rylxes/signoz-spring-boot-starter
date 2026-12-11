@@ -127,7 +127,7 @@ public final class MaskingProfiles {
                 "address", "merchantaddress", "residentialaddress",
                 "dateofbirth", "dob",
                 "accountname", "customername", "firstname", "lastname", "originatorname",
-                "sendername", "payername", "recipientname"}) {
+                "sendername", "payername", "recipientname", "fullname"}) {
             pii.put(field, full);
         }
 
@@ -153,7 +153,7 @@ public final class MaskingProfiles {
         // Endings, for the spellings no list anticipates (senderEmail, invoicePayerPhoneNo, crAccountName,
         // settlementAccountNumber). Exact names above, field-strategies and masked-fields win over these.
         Map<String, MaskingStrategy> piiSuffixes = new LinkedHashMap<String, MaskingStrategy>();
-        for (String ending : new String[]{"email", "phone", "phoneno", "phonenumber", "accountname"}) {
+        for (String ending : new String[]{"email", "phone", "phoneno", "phonenum", "phonenumber", "accountname"}) {
             piiSuffixes.put(ending, full);
         }
         piiSuffixes.put("accountnumber", accountNumber);
