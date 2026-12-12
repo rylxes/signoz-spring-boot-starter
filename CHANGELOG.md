@@ -2,21 +2,19 @@
 
 ## 1.3.1
 
-Found by testing 1.3.0 on more services: each of these left visible a value that the services' own
-regexes or field lists had masked.
+Found by testing 1.3.0 on more services. The fixes close values that the services' own regexes had masked; the
+masking file keeps each service's field names out of both `application.yml` and the starter.
 
 ### Added
 
-- **More names in `pci` and `pii`.** `pci` now also masks `cardholder`, `expiry`, `cardExpiry` and `cardData`;
-  `pii` masks `senderName`, `payerName`, `recipientName`, `fullName`, `customerEmail`, `customerPhone`,
-  `customerPhoneNumber`, `mobileNo` and `mobileNumber`, and keeps the last four of `senderAccountNumber`. Services
-  were listing these in `field-strategies`.
-
-- **`pii` also matches name endings.** Any field whose name ends in `email`, `phone`, `phoneNo`, `phoneNum`, `phoneNumber` or
-  `accountName` is masked in full, and one ending in `accountNumber` keeps its last four (`senderEmail`,
-  `invoicePayerPhoneNo`, `crAccountName`, `settlementAccountNumber`). Exact names, `field-strategies` and
-  `masked-fields` still win.
-
+- **A masking file per service.** The starter loads `signoz-masking.yml` from the classpath, or the location in
+  `signoz.logging.masking-file` (which must then exist), as `signoz.*` settings below the application's own
+  configuration. Profiles, `field-strategies` and `field-endings` can live there instead of `application.yml`, and
+  the same file can be copied between services. It may hold only `signoz.*` settings and cannot turn masking or the
+  starter off; anything else stops startup. See [Logging → Masking](docs/LOGGING.md#masking-sensitive-values).
+- **`signoz.logging.field-endings`**: a strategy for every field whose name ends with a given ending (`email: full`
+  covers `senderEmail` and `invoicePayerEmail`; `accountNumber: "partial:0:4"` keeps the last four of
+  `settlementAccountNumber`). An exact name wins.
 - **`secretkey`, `encryptionkey`, `aeskey` and `authorization` join the default `masked-field-suffixes`**, so
   `awsSecretKey`, `encryptionKey` and `merchantAuthorization` are masked without listing them.
 

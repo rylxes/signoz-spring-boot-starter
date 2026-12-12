@@ -42,8 +42,8 @@ public class MaskingRegistry {
     /** Normalised field name → strategy (see {@link #normalizeFieldName}). */
     private final Map<String, MaskingStrategy> fieldStrategies = new HashMap<String, MaskingStrategy>();
 
-    /** Normalised name endings from the profiles, each with its own strategy (pii: "...accountnumber" keeps four). */
-    private final Map<String, MaskingStrategy> profileSuffixes = new LinkedHashMap<String, MaskingStrategy>();
+    /** Normalised name endings from {@code field-endings}, each with its own strategy. */
+    private final Map<String, MaskingStrategy> fieldEndings = new LinkedHashMap<String, MaskingStrategy>();
 
     /** Normalised name endings that make an otherwise unlisted field sensitive. */
     private final List<String> sensitiveSuffixes = new ArrayList<String>();
@@ -69,6 +69,8 @@ public class MaskingRegistry {
         //   3. profiles               - a curated policy, so it refines the flat list
         //                               (pci gives cardPan partial:6:4 rather than full)
         //   4. field-strategies       - explicit per-field override, always wins
+        // A name with no entry from 1-4 is then matched by ending: field-endings (each with its own strategy),
+        // then masked-field-suffixes (masked in full).
 
         // 1. Built-in card defaults (show last 4).
         PartialMaskingStrategy partialCard = new PartialMaskingStrategy(0, 4, '*');
@@ -87,15 +89,22 @@ public class MaskingRegistry {
             for (Map.Entry<String, MaskingStrategy> entry : MaskingProfiles.get(profile).entrySet()) {
                 putField(entry.getKey(), entry.getValue());
             }
-            for (Map.Entry<String, MaskingStrategy> entry : MaskingProfiles.suffixes(profile).entrySet()) {
-                profileSuffixes.put(normalizeFieldName(entry.getKey()), entry.getValue());
-            }
         }
 
         // 4. Explicit per-field strategies. Parse errors surface at startup rather than degrading
         //    to no masking at runtime.
         for (Map.Entry<String, String> entry : loggingProps.getFieldStrategies().entrySet()) {
             putField(entry.getKey(), MaskingStrategySpec.parse(entry.getValue()));
+        }
+
+        // 5. Configured name endings, each with its own strategy (field-endings). Consulted only when a name has no
+        //    entry of its own, so an exact name always wins.
+        for (Map.Entry<String, String> entry : loggingProps.getFieldEndings().entrySet()) {
+            String ending = normalizeFieldName(entry.getKey());
+            MaskingStrategy strategy = MaskingStrategySpec.parse(entry.getValue());
+            if (ending != null && !ending.isEmpty()) {
+                fieldEndings.put(ending, strategy);
+            }
         }
 
         // Name endings that catch the spellings no list anticipates (auth_token, clientSecret).
@@ -227,7 +236,7 @@ public class MaskingRegistry {
         if (strategy != null) {
             return strategy;
         }
-        for (Map.Entry<String, MaskingStrategy> suffix : profileSuffixes.entrySet()) {
+        for (Map.Entry<String, MaskingStrategy> suffix : fieldEndings.entrySet()) {
             if (normalized.endsWith(suffix.getKey())) {
                 return suffix.getValue();
             }

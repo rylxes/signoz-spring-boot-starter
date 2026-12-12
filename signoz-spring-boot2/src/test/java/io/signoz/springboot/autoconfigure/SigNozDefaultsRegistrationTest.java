@@ -33,4 +33,14 @@ class SigNozDefaultsRegistrationTest {
             assertThat(context.getEnvironment().getProperty("signoz.environment")).isEqualTo("qa");
         }
     }
+
+    @Test
+    void theMaskingFileIsLoaded() {
+        try (ConfigurableApplicationContext context = new SpringApplicationBuilder(Empty.class)
+                .web(WebApplicationType.NONE)
+                .properties("signoz.logging.masking-file=classpath:registration-masking.yml")
+                .run()) {
+            assertThat(context.getEnvironment().getProperty("signoz.logging.field-endings.email")).isEqualTo("full");
+        }
+    }
 }
