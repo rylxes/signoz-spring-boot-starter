@@ -160,13 +160,13 @@ class FieldNameMatchingTest {
     }
 
     @Test
-    void namesEndingInSecretKeyAreMaskedByDefault() {
-        io.signoz.springboot.properties.SigNozLoggingProperties p = new io.signoz.springboot.properties.SigNozLoggingProperties();
-        MaskingRegistry r = new MaskingRegistry(p);
-        org.assertj.core.api.Assertions.assertThat(r.isSensitiveField("awsSecretKey")).isTrue();
-        org.assertj.core.api.Assertions.assertThat(r.isSensitiveField("middleware_secret_key")).isTrue();
-        for (String name : new String[]{"encryptionKey", "merchant_aes_key", "merchantAuthorization"}) {
-            org.assertj.core.api.Assertions.assertThat(r.isSensitiveField(name)).as(name).isTrue();
+    @DisplayName("Names ending in secretKey, encryptionKey, aesKey or authorization are masked by default")
+    void keyAndAuthorizationSuffixesAreMaskedByDefault() {
+        MaskingRegistry registry = new MaskingRegistry(new SigNozLoggingProperties());
+
+        for (String name : new String[]{"awsSecretKey", "middleware_secret_key", "encryptionKey", "merchant_aes_key",
+                "merchantAuthorization"}) {
+            assertThat(registry.isSensitiveField(name)).as(name).isTrue();
         }
     }
 }
