@@ -11,10 +11,11 @@ masking file keeps each service's field names out of both `application.yml` and 
   `signoz.logging.masking-file` (which must then exist), as `signoz.*` settings below the application's own
   configuration. Profiles, `field-strategies` and `field-endings` can live there instead of `application.yml`, and
   the same file can be copied between services. It may hold only `signoz.*` settings and cannot turn masking or the
-  starter off; anything else stops startup. See [Logging → Masking](docs/LOGGING.md#masking-sensitive-values).
+  starter off (checked after relaxed binding, so `maskEnabled` or `mask_enabled` count too); anything else stops
+  startup. See [Logging → Masking](docs/LOGGING.md#masking-sensitive-values).
 - **`signoz.logging.field-endings`**: a strategy for every field whose name ends with a given ending (`email: full`
   covers `senderEmail` and `invoicePayerEmail`; `accountNumber: "partial:0:4"` keeps the last four of
-  `settlementAccountNumber`). An exact name wins.
+  `settlementAccountNumber`). An exact name wins, and when several endings match, the longest does.
 - **`secretkey`, `encryptionkey`, `aeskey` and `authorization` join the default `masked-field-suffixes`**, so
   `awsSecretKey`, `encryptionKey` and `merchantAuthorization` are masked without listing them.
 
@@ -28,6 +29,9 @@ masking file keeps each service's field names out of both `application.yml` and 
   ending in `name`, `holder` or `address`); other values, such as `password=x done`, still end at the space.
   Services that carried a "multi-word-names" `custom-patterns` regex can drop it.
 
+- **Security: a JSON array under a sensitive name was logged as it was.** In JSON inside a log message,
+  `"recipients":["a@x","b@x"]` matched no `"name":"value"` pair, so every element showed. Each string or number
+  element of an array under a sensitive name is now masked with the field's strategy, plain or escaped.
 - **Security: the first field of a nested `toString` was not masked.** In `Request(customer=Customer(email=x,
   …))` the outer, non-sensitive pair took `Customer(email=x` as its value and the inner pair was never
   looked at. 1.0.11 searched for each sensitive name and caught it, so this was a regression; values of

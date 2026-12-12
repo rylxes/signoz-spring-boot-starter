@@ -1,6 +1,8 @@
 package io.signoz.springboot.properties;
 
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.boot.env.EnvironmentPostProcessor;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.Ordered;
@@ -13,6 +15,7 @@ import org.springframework.core.io.ResourceLoader;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Loads the service's masking file, a YAML file of {@code signoz.*} settings kept out of {@code application.yml}:
@@ -88,12 +91,16 @@ public class SigNozMaskingFileEnvironmentPostProcessor implements EnvironmentPos
             throw new IllegalStateException("Cannot list the settings in the SigNoz masking file " + location);
         }
         for (String name : ((EnumerablePropertySource<?>) file).getPropertyNames()) {
-            if (!name.startsWith("signoz.")) {
+            if (!name.toLowerCase(Locale.ROOT).startsWith("signoz.")) {
                 throw new IllegalStateException("The SigNoz masking file " + location
                         + " may only hold signoz.* settings; found " + name);
             }
-            if (("signoz.enabled".equals(name) || "signoz.logging.mask-enabled".equals(name))
-                    && "false".equalsIgnoreCase(String.valueOf(file.getProperty(name)).trim())) {
+        }
+        // Bound the way the starter binds them, so every spelling relaxed binding accepts (maskEnabled,
+        // mask_enabled, ENABLED, FALSE) is caught, not just the canonical one.
+        Binder binder = new Binder(ConfigurationPropertySources.from(file));
+        for (String name : new String[]{"signoz.enabled", "signoz.logging.mask-enabled"}) {
+            if (!binder.bind(name, Boolean.class).orElse(Boolean.TRUE)) {
                 throw new IllegalStateException("The SigNoz masking file " + location + " cannot turn masking off ("
                         + name + "=false); set it in application configuration if that is really intended");
             }

@@ -129,7 +129,10 @@ class SigNozMaskingFileEnvironmentPostProcessorTest {
 
     @Test
     void theFileCannotTurnMaskingOff() throws IOException {
-        for (String off : Arrays.asList("signoz:\n  enabled: false\n", "signoz:\n  logging:\n    mask-enabled: false\n")) {
+        for (String off : Arrays.asList("signoz:\n  enabled: false\n", "signoz:\n  logging:\n    mask-enabled: false\n",
+                // relaxed-binding spellings Spring would bind just the same
+                "signoz:\n  logging:\n    maskEnabled: false\n", "signoz:\n  logging:\n    mask_enabled: FALSE\n",
+                "signoz:\n  ENABLED: \"false\"\n")) {
             write("signoz-masking.yml", off);
             StandardEnvironment env = environment(Collections.<String, Object>emptyMap());
             assertThatThrownBy(() -> new SigNozMaskingFileEnvironmentPostProcessor(classpathOf(dir))

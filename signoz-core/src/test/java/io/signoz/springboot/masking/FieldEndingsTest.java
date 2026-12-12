@@ -71,4 +71,15 @@ class FieldEndingsTest {
         assertThatThrownBy(() -> registry(map("email", "partial:x"), map()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    @DisplayName("when several endings match, the longest one wins, whatever their order")
+    void longestEndingWins() {
+        MaskingRegistry nameFirst = registry(map("name", "full", "accountname", "partial:0:3"), map());
+        MaskingRegistry nameLast = registry(map("accountname", "partial:0:3", "name", "full"), map());
+
+        assertThat(nameFirst.mask("crAccountName", "ADA LOVELACE")).isEqualTo("*********ACE");
+        assertThat(nameLast.mask("crAccountName", "ADA LOVELACE")).isEqualTo("*********ACE");
+        assertThat(nameFirst.mask("merchantName", "ACME")).isEqualTo("***");
+    }
 }

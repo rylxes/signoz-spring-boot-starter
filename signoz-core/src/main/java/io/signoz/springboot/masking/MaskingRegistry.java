@@ -7,6 +7,8 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -99,11 +101,23 @@ public class MaskingRegistry {
 
         // 5. Configured name endings, each with its own strategy (field-endings). Consulted only when a name has no
         //    entry of its own, so an exact name always wins.
-        for (Map.Entry<String, String> entry : loggingProps.getFieldEndings().entrySet()) {
+        //    The longest ending is tried first, so when several match ("name" and "accountName") the most specific
+        //    one wins whatever order the configuration lists them in.
+        List<Map.Entry<String, String>> endings =
+                new ArrayList<Map.Entry<String, String>>(loggingProps.getFieldEndings().entrySet());
+        for (Map.Entry<String, String> entry : endings) {
+            MaskingStrategySpec.parse(entry.getValue());  // an invalid spec fails startup, as for field-strategies
+        }
+        Collections.sort(endings, new Comparator<Map.Entry<String, String>>() {
+            @Override
+            public int compare(Map.Entry<String, String> a, Map.Entry<String, String> b) {
+                return normalizeFieldName(b.getKey()).length() - normalizeFieldName(a.getKey()).length();
+            }
+        });
+        for (Map.Entry<String, String> entry : endings) {
             String ending = normalizeFieldName(entry.getKey());
-            MaskingStrategy strategy = MaskingStrategySpec.parse(entry.getValue());
             if (ending != null && !ending.isEmpty()) {
-                fieldEndings.put(ending, strategy);
+                fieldEndings.put(ending, MaskingStrategySpec.parse(entry.getValue()));
             }
         }
 
@@ -392,6 +406,10 @@ public class MaskingRegistry {
         // value ({\"body\":\"{\\\"tmk\\\":...}\"}) is still found.
         String result = maskPairs(ESCAPED_JSON_PAIR, json, true);
 
+        // Arrays under a sensitive name ("recipients":["a@x","b@x"]), plain or escaped: each element is masked with
+        // the field's strategy. The pair passes only see a quoted value, so the elements were logged as they were.
+        result = maskArrays(result);
+
         // "fieldName":"value" or "fieldName": "value"
         result = maskPairs(JSON_PAIR, result, false);
 
@@ -444,6 +462,59 @@ public class MaskingRegistry {
         }
         return sb.append(input, copied, input.length()).toString();
     }
+
+    /**
+     * Masks every string or number element of a JSON array whose field name is sensitive, at any escape depth. The
+     * array runs to its first {@code ]}; elements keep their quoting (a number becomes a quoted masked string), so
+     * the surrounding JSON keeps its shape.
+     */
+    private String maskArrays(String input) {
+        Matcher m = JSON_ARRAY_START.matcher(input);
+        StringBuilder sb = null;
+        int copied = 0;
+        int from = 0;
+        while (m.find(from)) {
+            String name = m.group("name");
+            MaskingStrategy strategy = strategyFor(name);
+            int arrayStart = m.end();
+            int arrayEnd = input.indexOf(']', arrayStart);
+            if (strategy == null || arrayEnd < 0) {
+                from = arrayStart;
+                continue;
+            }
+            String esc = m.group("esc");
+            if (sb == null) {
+                sb = new StringBuilder(input.length());
+            }
+            sb.append(input, copied, arrayStart)
+                    .append(maskArrayElements(input.substring(arrayStart, arrayEnd), esc, name, strategy));
+            copied = arrayEnd;
+            from = arrayEnd;
+        }
+        if (sb == null) {
+            return input;
+        }
+        return sb.append(input, copied, input.length()).toString();
+    }
+
+    private static String maskArrayElements(String elements, String esc, String name, MaskingStrategy strategy) {
+        String quote = Pattern.quote(esc + "\"");
+        Pattern element = Pattern.compile(quote + "(.*?)(?<!\\\\)" + quote + "|(?<![\\w.*])-?\\d+(?:\\.\\d+)?(?![\\w.*])");
+        Matcher m = element.matcher(elements);
+        StringBuilder sb = new StringBuilder(elements.length());
+        int copied = 0;
+        while (m.find()) {
+            String value = m.group(1) != null ? m.group(1) : m.group();
+            sb.append(elements, copied, m.start()).append(esc).append('"').append(strategy.mask(name, value))
+                    .append(esc).append('"');
+            copied = m.end();
+        }
+        return sb.append(elements, copied, elements.length()).toString();
+    }
+
+    /** The opening of {@code "name":[}, with the same escape depth before every quote. */
+    private static final Pattern JSON_ARRAY_START = Pattern.compile(
+            "(?<esc>\\\\*)\"(?<name>[^\"\\\\\\r\\n]{1,128})\\k<esc>\"\\s*:\\s*\\[");
 
     /**
      * Where the value of a sensitive {@code name=value} pair really ends. The pattern stops a value at
