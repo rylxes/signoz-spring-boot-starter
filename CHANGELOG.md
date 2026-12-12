@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.3.1
+
+Found by testing 1.3.0 on more services: each of these left visible a value that the services' own
+regexes or field lists had masked.
+
+### Added
+
+- **More names in `pci` and `pii`.** `pci` now also masks `cardholder`, `expiry`, `cardExpiry` and `cardData`;
+  `pii` masks `senderName`, `payerName`, `recipientName`, `fullName`, `customerEmail`, `customerPhone`,
+  `customerPhoneNumber`, `mobileNo` and `mobileNumber`, and keeps the last four of `senderAccountNumber`. Services
+  were listing these in `field-strategies`.
+
+- **`pii` also matches name endings.** Any field whose name ends in `email`, `phone`, `phoneNo`, `phoneNum`, `phoneNumber` or
+  `accountName` is masked in full, and one ending in `accountNumber` keeps its last four (`senderEmail`,
+  `invoicePayerPhoneNo`, `crAccountName`, `settlementAccountNumber`). Exact names, `field-strategies` and
+  `masked-fields` still win.
+
+- **`secretkey`, `encryptionkey`, `aeskey` and `authorization` join the default `masked-field-suffixes`**, so
+  `awsSecretKey`, `encryptionKey` and `merchantAuthorization` are masked without listing them.
+
+### Fixed
+
+- **Security: multi-word values in `name=value` text were masked only up to the first space.** Lombok's
+  `toString` writes `Payer(cardholder=ADA LOVELACE, terminalId=…)`, and `LOVELACE` was logged. Inside such a
+  structure (the pair follows `(`, `{`, `[` or a comma, which also covers records and `Map.toString()`) the
+  value of a sensitive pair now runs across spaces and commas until `; ) } ] " ' \ &`, a line break or a
+  comma that starts the next `name=` field. In free text the same applies to names and addresses (fields
+  ending in `name`, `holder` or `address`); other values, such as `password=x done`, still end at the space.
+  Services that carried a "multi-word-names" `custom-patterns` regex can drop it.
+
+- **Security: the first field of a nested `toString` was not masked.** In `Request(customer=Customer(email=x,
+  …))` the outer, non-sensitive pair took `Customer(email=x` as its value and the inner pair was never
+  looked at. 1.0.11 searched for each sensitive name and caught it, so this was a regression; values of
+  non-sensitive `name=value` pairs are now searched for further pairs.
+
 ## 1.3.0
 
 ### Upgrading

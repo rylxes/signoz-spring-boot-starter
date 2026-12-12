@@ -58,6 +58,9 @@ public final class MaskingProfiles {
 
     private static final Map<String, Map<String, MaskingStrategy>> PROFILES;
 
+    /** Name endings per profile: a field whose normalised name ends with one gets that strategy. */
+    private static final Map<String, Map<String, MaskingStrategy>> SUFFIXES;
+
     static {
         Map<String, MaskingStrategy> pci = new LinkedHashMap<String, MaskingStrategy>();
 
@@ -79,12 +82,16 @@ public final class MaskingProfiles {
         pci.put("iccdata", full);
         pci.put("cardexpirydate", full);
         pci.put("expirydate", full);
+        pci.put("expiry", full);
+        pci.put("cardexpiry", full);
+        pci.put("carddata", full);
         pci.put("cvv", full);
         pci.put("cvv2", full);
         pci.put("cardpinenc", full);
 
         // Cardholder data.
         pci.put("cardholdername", full);
+        pci.put("cardholder", full);
 
         // Credentials and secrets that travel with card traffic.
         pci.put("secretkey", full);
@@ -110,14 +117,17 @@ public final class MaskingProfiles {
         pii.put("account_number", accountNumber);
         pii.put("originatoraccountnumber", accountNumber);
         pii.put("destinationaccountnumber", accountNumber);
+        pii.put("senderaccountnumber", accountNumber);
 
         // Contact details and names.
         for (String field : new String[]{
                 "email", "emailaddress", "merchantemail",
                 "phone", "phonenumber", "msisdn", "merchantphone",
+                "customeremail", "customerphone", "customerphonenumber", "mobileno", "mobilenumber",
                 "address", "merchantaddress", "residentialaddress",
                 "dateofbirth", "dob",
-                "accountname", "customername", "firstname", "lastname", "originatorname"}) {
+                "accountname", "customername", "firstname", "lastname", "originatorname",
+                "sendername", "payername", "recipientname", "fullname"}) {
             pii.put(field, full);
         }
 
@@ -139,6 +149,17 @@ public final class MaskingProfiles {
             iso8583.put(number, full);
             iso8583.put("field" + number, full);
         }
+
+        // Endings, for the spellings no list anticipates (senderEmail, invoicePayerPhoneNo, crAccountName,
+        // settlementAccountNumber). Exact names above, field-strategies and masked-fields win over these.
+        Map<String, MaskingStrategy> piiSuffixes = new LinkedHashMap<String, MaskingStrategy>();
+        for (String ending : new String[]{"email", "phone", "phoneno", "phonenum", "phonenumber", "accountname"}) {
+            piiSuffixes.put(ending, full);
+        }
+        piiSuffixes.put("accountnumber", accountNumber);
+        Map<String, Map<String, MaskingStrategy>> suffixes = new LinkedHashMap<String, Map<String, MaskingStrategy>>();
+        suffixes.put(PII, Collections.unmodifiableMap(piiSuffixes));
+        SUFFIXES = Collections.unmodifiableMap(suffixes);
 
         Map<String, Map<String, MaskingStrategy>> all =
                 new LinkedHashMap<String, Map<String, MaskingStrategy>>();
@@ -166,6 +187,17 @@ public final class MaskingProfiles {
                     "Unknown masking profile '" + name + "'. Available: " + PROFILES.keySet());
         }
         return profile;
+    }
+
+    /**
+     * The name endings a profile masks, with their strategies; empty for a profile without any.
+     *
+     * @throws IllegalArgumentException for an unknown profile name, as {@link #get(String)} does
+     */
+    public static Map<String, MaskingStrategy> suffixes(String name) {
+        get(name);
+        Map<String, MaskingStrategy> profile = SUFFIXES.get(name.trim().toLowerCase());
+        return profile != null ? profile : Collections.<String, MaskingStrategy>emptyMap();
     }
 
     public static java.util.Set<String> available() {

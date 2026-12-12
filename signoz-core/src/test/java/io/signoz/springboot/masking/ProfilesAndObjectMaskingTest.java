@@ -201,6 +201,42 @@ class ProfilesAndObjectMaskingTest {
     }
 
     @Test
+    @DisplayName("pci and pii cover the card and payer names services had to list themselves")
+    void pciAndPiiCoverCommonServiceNames() {
+        SigNozLoggingProperties p = props();
+        p.setProfiles(Arrays.asList("pci", "pii"));
+        MaskingRegistry r = new MaskingRegistry(p);
+
+        for (String field : Arrays.asList("cardholder", "expiry", "cardExpiry", "cardData",
+                "senderName", "payerName", "customerEmail", "customerPhone", "customerPhoneNumber",
+                "mobileNo", "mobileNumber")) {
+            assertThat(r.mask(field, CANARY)).as("%s must be fully masked", field).isEqualTo("***");
+        }
+        assertThat(r.mask("senderAccountNumber", "0123456789")).isEqualTo("******6789");
+    }
+
+    @Test
+    @DisplayName("pii masks any name ending in email, phone, phone number, account number or account name")
+    void piiMasksNamesByTheirEnding() {
+        SigNozLoggingProperties p = props();
+        p.setProfiles(Arrays.asList("pii"));
+        MaskingRegistry r = new MaskingRegistry(p);
+
+        for (String field : Arrays.asList("recipientName", "fullName", "customerPhoneNum", "senderEmail", "linking_email", "invoicePayerEmail", "agentPhone",
+                "invoicePayerPhoneNo", "beneficiaryPhoneNumber", "crAccountName", "customAccountName")) {
+            assertThat(r.mask(field, CANARY)).as("%s must be fully masked", field).isEqualTo("***");
+        }
+        for (String field : Arrays.asList("bankAccountNumber", "settlement_account_number", "crAccountNumber")) {
+            assertThat(r.mask(field, "0123456789")).as("%s keeps the last four", field).isEqualTo("******6789");
+        }
+        // Names that only contain those words, or end in something else, stay readable.
+        for (String field : Arrays.asList("emailVerified", "phoneType", "accountNumberType", "accountNameEnquiryStatus",
+                "merchantName", "bankName")) {
+            assertThat(r.isSensitiveField(field)).as("%s must stay readable", field).isFalse();
+        }
+    }
+
+    @Test
     @DisplayName("the iso8583 profile masks key material and card fields by ISO number, in both key forms")
     void iso8583Profile() {
         SigNozLoggingProperties p = props();

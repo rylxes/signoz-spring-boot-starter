@@ -158,4 +158,15 @@ class FieldNameMatchingTest {
         assertThat(MaskingRegistry.normalizeFieldName("X-Amz.Signature_v4")).isEqualTo("xamzsignaturev4");
         assertThat(MaskingRegistry.normalizeFieldName(null)).isNull();
     }
+
+    @Test
+    @DisplayName("Names ending in secretKey, encryptionKey, aesKey or authorization are masked by default")
+    void keyAndAuthorizationSuffixesAreMaskedByDefault() {
+        MaskingRegistry registry = new MaskingRegistry(new SigNozLoggingProperties());
+
+        for (String name : new String[]{"awsSecretKey", "middleware_secret_key", "encryptionKey", "merchant_aes_key",
+                "merchantAuthorization"}) {
+            assertThat(registry.isSensitiveField(name)).as(name).isTrue();
+        }
+    }
 }

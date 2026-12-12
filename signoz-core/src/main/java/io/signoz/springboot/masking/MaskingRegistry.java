@@ -8,6 +8,7 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -40,6 +41,9 @@ public class MaskingRegistry {
 
     /** Normalised field name → strategy (see {@link #normalizeFieldName}). */
     private final Map<String, MaskingStrategy> fieldStrategies = new HashMap<String, MaskingStrategy>();
+
+    /** Normalised name endings from the profiles, each with its own strategy (pii: "...accountnumber" keeps four). */
+    private final Map<String, MaskingStrategy> profileSuffixes = new LinkedHashMap<String, MaskingStrategy>();
 
     /** Normalised name endings that make an otherwise unlisted field sensitive. */
     private final List<String> sensitiveSuffixes = new ArrayList<String>();
@@ -82,6 +86,9 @@ public class MaskingRegistry {
         for (String profile : loggingProps.getProfiles()) {
             for (Map.Entry<String, MaskingStrategy> entry : MaskingProfiles.get(profile).entrySet()) {
                 putField(entry.getKey(), entry.getValue());
+            }
+            for (Map.Entry<String, MaskingStrategy> entry : MaskingProfiles.suffixes(profile).entrySet()) {
+                profileSuffixes.put(normalizeFieldName(entry.getKey()), entry.getValue());
             }
         }
 
@@ -219,6 +226,11 @@ public class MaskingRegistry {
         MaskingStrategy strategy = fieldStrategies.get(normalized);
         if (strategy != null) {
             return strategy;
+        }
+        for (Map.Entry<String, MaskingStrategy> suffix : profileSuffixes.entrySet()) {
+            if (normalized.endsWith(suffix.getKey())) {
+                return suffix.getValue();
+            }
         }
         for (String suffix : sensitiveSuffixes) {
             if (normalized.endsWith(suffix)) {
@@ -377,7 +389,9 @@ public class MaskingRegistry {
         // Then the `field=value` form. This covers two shapes JSON matching misses entirely:
         // application/x-www-form-urlencoded bodies (the conventional OAuth2 token request) and
         // Lombok's default toString rendering, which is what a DTO logged with {} produces.
-        result = maskPairs(KV_PAIR, result, false);
+        // Values are rescanned: in Request(customer=Customer(email=x, ...)) the non-sensitive outer pair
+        // would otherwise swallow the first inner one.
+        result = maskPairs(KV_PAIR, result, true);
 
         // Then the free-text patterns, for secrets that are not under a sensitive name.
         return maskMessage(result);
@@ -408,15 +422,71 @@ public class MaskingRegistry {
             if (sb == null) {
                 sb = new StringBuilder(input.length());
             }
-            sb.append(input, copied, m.start("value")).append(strategy.mask(name, m.group("value")));
-            copied = m.end("value");
-            from = m.end();
+            int valueEnd = pattern == KV_PAIR
+                    ? multiWordValueEnd(input, name, m.start("name"), m.start("value"), m.end("value"))
+                    : m.end("value");
+            sb.append(input, copied, m.start("value"))
+                    .append(strategy.mask(name, input.substring(m.start("value"), valueEnd)));
+            copied = valueEnd;
+            from = Math.max(m.end(), valueEnd);
         }
         if (sb == null) {
             return input;
         }
         return sb.append(input, copied, input.length()).toString();
     }
+
+    /**
+     * Where the value of a sensitive {@code name=value} pair really ends. The pattern stops a value at
+     * the first space, which is right for form bodies and query strings but not for Lombok's
+     * {@code toString}, where {@code Payer(cardholder=ADA LOVELACE, terminalId=...)} would log
+     * {@code LOVELACE}. Inside such a structure (the pair follows {@code (}, <code>{</code>, {@code [} or a
+     * comma) the value runs on, across spaces and commas, until a character that cannot be part of it
+     * ({@code ; ) } ] " ' \ &} or a line break) or a comma that starts the next {@code name=} field.
+     * In free text the same holds for names and addresses (a field whose name ends in {@code name},
+     * {@code holder} or {@code address}); any other value, such as a secret in
+     * {@code login with password=x done}, still ends at the space.
+     */
+    private static int multiWordValueEnd(String input, String name, int nameStart, int valueStart, int valueEnd) {
+        if (valueEnd > valueStart && input.charAt(valueStart) == '[') {
+            return valueEnd;  // a list, already matched to its closing bracket
+        }
+        int before = nameStart - 1;
+        while (before >= 0 && input.charAt(before) == ' ') {
+            before--;
+        }
+        boolean structure = before >= 0 && "({[,".indexOf(input.charAt(before)) >= 0;
+        if (!structure && !isMultiWordName(name)) {
+            return valueEnd;  // free text, and not a name or an address
+        }
+        int end = valueEnd;
+        while (end < input.length()) {
+            char c = input.charAt(end);
+            if (VALUE_TERMINATORS.indexOf(c) >= 0) {
+                break;
+            }
+            if (c == ',' && NEXT_FIELD.matcher(input).region(end, input.length()).lookingAt()) {
+                break;
+            }
+            end++;
+        }
+        // Trailing spaces before the terminator are not part of the value.
+        while (end > valueEnd && Character.isWhitespace(input.charAt(end - 1))) {
+            end--;
+        }
+        return end;
+    }
+
+    /** Fields whose values naturally hold spaces: personal and business names, cardholder, addresses. */
+    private static boolean isMultiWordName(String name) {
+        String normalized = normalizeFieldName(name);
+        return normalized.endsWith("name") || normalized.endsWith("holder") || normalized.endsWith("address");
+    }
+
+    private static final String VALUE_TERMINATORS = ";)}]\"'\\&\r\n";
+
+    /** A comma followed by the next {@code name=} of a Lombok {@code toString} or a key/value list. */
+    private static final Pattern NEXT_FIELD = Pattern.compile(",\\s*[A-Za-z0-9_][\\w.-]{0,127}\\s*=");
 
     /**
      * {@code \"name\":\"value\"}, at any escape depth: the run of backslashes before the opening
