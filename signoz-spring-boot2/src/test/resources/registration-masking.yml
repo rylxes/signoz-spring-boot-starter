@@ -1,0 +1,4 @@
+signoz:
+  logging:
+    field-endings:
+      email: full

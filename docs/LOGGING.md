@@ -182,8 +182,7 @@ signoz:
 **Curated profiles.** `signoz.logging.profiles` adds field sets for common compliance needs:
 `pci` (card numbers keep BIN and last four; PIN, track, chip data, CVV and expiry are masked whole)
 and `pii` (government IDs such as SSN, BVN, NIN, tax and passport numbers; bank account numbers;
-email, phone and address; date of birth; personal names; and any name ending in `email`, `phone`, `phoneNo`,
-`phoneNum`, `phoneNumber`, `accountName` or, keeping the last four, `accountNumber`). Profiles are applied on top of
+email, phone and address; date of birth; personal names). Profiles are applied on top of
 `masked-fields`, and `field-strategies` wins over both.
 
 `iso8583` is for ISO 8583 integrations: terminal and zone keys (`tmk`, `tpk`, `tsk`, `zmk`,
@@ -198,6 +197,41 @@ signoz:
   logging:
     profiles: [pci, pii]          # a card processor talking ISO 8583 adds iso8583
 ```
+
+**Name endings.** `signoz.logging.field-endings` gives a strategy to every field whose name *ends* with a given
+ending, so one entry covers the spellings a service uses (`senderEmail`, `invoicePayerEmail`, `linking_email`).
+Endings are compared like field names; an exact name in `field-strategies`, `masked-fields` or a profile wins.
+
+```yaml
+signoz:
+  logging:
+    field-endings:
+      email: full
+      accountNumber: "partial:0:4"   # ******6789
+```
+
+**A masking file per service.** Masking settings can live in their own file instead of `application.yml`: put a
+`signoz-masking.yml` on the classpath (`src/main/resources/`) and the starter loads it, or point
+`signoz.logging.masking-file` at another location (`file:/config/signoz-masking.yml`, for example a mounted
+ConfigMap), which must then exist. The file holds ordinary `signoz.*` settings, so it can be copied between services
+that log the same fields:
+
+```yaml
+# signoz-masking.yml
+signoz:
+  logging:
+    profiles: [pci, pii]
+    field-strategies:
+      cardholder: full
+      craccount: "partial:0:4"
+    field-endings:
+      email: full
+```
+
+It sits below the application's own configuration: `application.yml` and environment variables still win, and map
+settings (`field-strategies`, `field-endings`) merge entry by entry. The file may hold only `signoz.*` settings and
+cannot turn masking or the starter off; an unreadable file, another setting, or `mask-enabled: false` stops the
+application rather than leaving it to log in clear.
 
 **Multi-word values.** In `name=value` text as Lombok's `toString` and `Map.toString()` write it
 (`Payer(cardholder=ADA LOVELACE, terminalId=…)`, records' `Name[…]` too), a sensitive value is masked up to

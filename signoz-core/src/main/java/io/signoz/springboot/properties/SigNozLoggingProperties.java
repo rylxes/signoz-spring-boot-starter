@@ -100,6 +100,27 @@ public class SigNozLoggingProperties {
      */
     private Map<String, String> fieldStrategies = new LinkedHashMap<>();
 
+    /**
+     * A strategy for every field whose name <em>ends</em> with the key, in the notation of
+     * {@code field-strategies}. One {@code email} entry covers {@code senderEmail}, {@code invoicePayerEmail} and
+     * {@code linking_email}. Compared like field names (case-insensitive, ignoring {@code _}, {@code -} and
+     * {@code .}). An exact name in {@code field-strategies}, {@code masked-fields} or a profile wins.
+     *
+     * <pre>
+     * field-endings:
+     *   email: full
+     *   accountNumber: "partial:0:4"
+     * </pre>
+     */
+    private Map<String, String> fieldEndings = new LinkedHashMap<>();
+
+    /**
+     * Where to read the service's masking file, a YAML file of {@code signoz.*} settings kept out of
+     * {@code application.yml}. Defaults to {@code classpath:signoz-masking.yml}, used when it exists. A location
+     * set here must exist, or the application does not start.
+     */
+    private String maskingFile;
+
     /** Whether to include the MDC context map in every log record. Default: {@code true}. */
     private boolean includeMdc = true;
 
@@ -162,6 +183,14 @@ public class SigNozLoggingProperties {
     public void setFieldStrategies(Map<String, String> fieldStrategies) {
         this.fieldStrategies = fieldStrategies != null ? fieldStrategies : new LinkedHashMap<>();
     }
+
+    public Map<String, String> getFieldEndings() { return fieldEndings; }
+    public void setFieldEndings(Map<String, String> fieldEndings) {
+        this.fieldEndings = fieldEndings != null ? fieldEndings : new LinkedHashMap<>();
+    }
+
+    public String getMaskingFile() { return maskingFile; }
+    public void setMaskingFile(String maskingFile) { this.maskingFile = maskingFile; }
 
     public List<PatternConfig> getCustomPatterns() { return customPatterns; }
     public void setCustomPatterns(List<PatternConfig> customPatterns) {
