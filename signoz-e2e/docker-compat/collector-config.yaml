@@ -1,0 +1,17 @@
+# A real OpenTelemetry Collector: receives what the apps export and writes it to /out as JSON.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  file:
+    path: /out/otel.jsonl
+    flush_interval: 1s
+service:
+  pipelines:
+    traces:  { receivers: [otlp], exporters: [file] }
+    logs:    { receivers: [otlp], exporters: [file] }
+    metrics: { receivers: [otlp], exporters: [file] }
