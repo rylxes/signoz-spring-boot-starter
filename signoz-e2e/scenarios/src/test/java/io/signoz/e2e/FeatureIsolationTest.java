@@ -304,13 +304,16 @@ class FeatureIsolationTest extends E2eTestBase {
     void tracedMethodsAreExportedAsSpans() throws Exception {
         ServiceProcess a = startSingle(only("signoz.tracing.enabled", "true"));
 
-        assertThat(json(Http.get(a.baseUrl() + "/e2e/traced"))).containsEntry("result", "traced");
+        Http.Response r = Http.get(a.baseUrl() + "/e2e/traced", headers("traceparent", INBOUND));
+        assertThat(json(r)).containsEntry("result", "traced");
 
         OtlpReceiver.ReceivedSpan span = Await.until(() -> receiver().spans().stream()
                 .filter(s -> "e2e.traced".equals(s.name)).findFirst().orElse(null), 15_000, "span e2e.traced; got " + receiver().spans());
         assertThat(span.service()).isEqualTo("e2e-a");
         assertThat(span.attributes).containsEntry("feature", "traced");
-        assertThat(span.traceId).matches(HEX32);
+        // In the inbound trace, under the span ID this hop answered with (and logged).
+        assertThat(span.traceId).isEqualTo(TRACE);
+        assertThat(span.parentSpanId).isEqualTo(spanIdOf(r.header("traceparent")));
         assertHealthy(a);
     }
 

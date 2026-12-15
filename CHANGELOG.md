@@ -31,6 +31,15 @@ starter load on Spring Boot 3.4 and 3.5.
     5.3.39 and Spring Security 5.7.14 (the last open-source releases of the lines Spring Boot 2.7
     uses), Reactor 3.4.41, Log4j 2.25.4, Micrometer 1.15.12, Kafka clients 3.9.2, AWS SDK 1.12.797.
 
+- **`@Traced` spans were exported in a trace of their own** instead of the request's. The inbound
+  filters (servlet and WebFlux) put the request's trace in the MDC only, and spans take their parent
+  from the OpenTelemetry context, so every `@Traced` and `SigNozTracer` span started a new trace,
+  and outbound calls made inside one carried that trace instead of the request's. Without the
+  OpenTelemetry Java agent, the filters now make the request's identity the current OTel context,
+  `SigNozTracer` falls back to the trace in the MDC (Kafka, SQS, gRPC and STOMP consumers, reactive
+  thread hops), and `TracingTaskDecorator` and `TracingExecutorService` carry the OTel context to
+  `@Async` and pool threads. With the agent nothing changes.
+
 ### Internal
 
 - The Spring Boot 3 module is built and tested against Spring Boot 3.5.16 (was 3.2.3).

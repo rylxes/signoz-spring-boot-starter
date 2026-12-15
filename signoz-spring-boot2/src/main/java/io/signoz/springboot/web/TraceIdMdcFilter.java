@@ -1,5 +1,6 @@
 package io.signoz.springboot.web;
 
+import io.opentelemetry.context.Scope;
 import io.signoz.springboot.tracing.TraceContextCodec;
 import io.signoz.springboot.tracing.TraceIdentity;
 import org.slf4j.MDC;
@@ -45,6 +46,11 @@ import java.util.Map;
  * valid span it already emits those keys, so this filter defers to it and does not
  * write duplicate copies (the legacy camelCase keys are no longer emitted).
  *
+ * <p>When no OTel span is active, the identity is also made the current OTel context
+ * for the rest of the chain, so spans started by {@code @Traced} or {@code SigNozTracer}
+ * are children of this hop's span ID in the inbound trace. With an agent span active the
+ * agent owns the context and the filter leaves it alone.
+ *
  * <p>Spring Boot 2.x / {@code javax.servlet} version.
  */
 @Component
@@ -69,7 +75,9 @@ public class TraceIdMdcFilter extends OncePerRequestFilter {
         response.setHeader(TraceIdentity.REQUEST_ID_HEADER, identity.getRequestId());
         response.setHeader(TraceContextCodec.TRACEPARENT_HEADER, identity.toTraceparent());
 
-        try {
+        // Without an active span, the identity also becomes the OTel context, so @Traced and
+        // SigNozTracer spans started while handling the request join its trace.
+        try (Scope ignored = identity.makeCurrent()) {
             filterChain.doFilter(request, response);
         } finally {
             for (String key : mdc.keySet()) {

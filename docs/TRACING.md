@@ -58,6 +58,11 @@ are left to the agent when it owns them), clears them when the request ends, and
 `traceparent` and `X-Request-ID` on the response. The Kafka, SQS, gRPC and STOMP consumers below
 write the same keys.
 
+Without an active span, the filter also makes the identity the current OpenTelemetry context while
+the request is handled, so [`@Traced`](ANNOTATIONS.md#traced--spans) and `SigNozTracer` spans are
+exported in the request's trace. Where the OTel context doesn't reach (message consumers, reactive
+thread hops), `SigNozTracer` takes the parent from the MDC instead.
+
 ---
 
 ## Outbound HTTP

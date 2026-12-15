@@ -3,6 +3,7 @@ package io.signoz.e2e;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.signoz.e2e.support.Await;
 import io.signoz.e2e.support.Http;
+import io.signoz.e2e.support.OtlpReceiver;
 import io.signoz.e2e.support.ServiceProcess;
 import org.junit.jupiter.api.Test;
 
@@ -101,6 +102,21 @@ class ReactiveTest extends E2eTestBase {
                 .contains("/e2e/leaf?token=").endsWith("ms");
         assertHealthy(pair.a);
         assertHealthy(pair.b);
+    }
+
+    @Test
+    void tracedHandlerSpanJoinsTheInboundTrace() throws Exception {
+        ServiceProcess a = startSingle(only("signoz.tracing.enabled", "true"));
+
+        Http.Response r = Http.get(a.baseUrl() + "/e2e/traced", headers("traceparent", INBOUND));
+        assertThat(r.body).isEqualTo("traced");
+
+        OtlpReceiver.ReceivedSpan span = Await.until(() -> receiver().spans().stream()
+                .filter(s -> "e2e.rx-traced".equals(s.name)).findFirst().orElse(null), 15_000,
+                "span e2e.rx-traced; got " + receiver().spans());
+        assertThat(span.traceId).isEqualTo(TRACE);
+        assertThat(span.parentSpanId).isEqualTo(spanIdOf(r.header("traceparent")));
+        assertHealthy(a);
     }
 
     @Test

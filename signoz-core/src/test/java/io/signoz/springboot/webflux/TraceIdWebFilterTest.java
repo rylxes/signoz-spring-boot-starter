@@ -1,5 +1,7 @@
 package io.signoz.springboot.webflux;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
 import io.signoz.springboot.tracing.TraceIdentity;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -82,6 +84,25 @@ class TraceIdWebFilterTest {
                 .containsEntry("trace_id", TRACE_ID)
                 .containsEntry("trace_flags", "01")
                 .containsKeys("span_id", "requestId");
+    }
+
+    @Test
+    void handlerRunsWithTheIdentityAsTheCurrentOtelSpan() {
+        // So @Traced and SigNozTracer spans the handler starts join the request's trace.
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/orders")
+                .header("traceparent", "00-" + TRACE_ID + "-00f067aa0ba902b7-01"));
+        final AtomicReference<SpanContext> seen = new AtomicReference<SpanContext>();
+
+        filter.filter(exchange, ex -> {
+            seen.set(Span.current().getSpanContext());
+            return Mono.empty();
+        }).block();
+
+        String traceparent = exchange.getResponse().getHeaders().getFirst("traceparent");
+        assertThat(seen.get().getTraceId()).isEqualTo(TRACE_ID);
+        assertThat(seen.get().getSpanId()).isEqualTo(traceparent.substring(36, 52));
+        assertThat(seen.get().isSampled()).isTrue();
+        assertThat(Span.current().getSpanContext().isValid()).isFalse();
     }
 
     @Test

@@ -2,6 +2,8 @@ package io.signoz.springboot.tracing;
 
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 
 import java.security.SecureRandom;
 import java.util.Collections;
@@ -22,6 +24,10 @@ import java.util.UUID;
  *   <li><b>Inbound {@code X-Request-ID}</b>: coerced to a 32-hex trace ID.</li>
  *   <li><b>Nothing inbound</b>: fresh IDs, this service is the edge.</li>
  * </ol>
+ *
+ * <p>Without an active span the filters also make this identity the current OTel
+ * {@link Context} ({@link #makeCurrent()}), so spans the application starts while
+ * handling the request ({@code @Traced}, {@code SigNozTracer}) join its trace.
  */
 public final class TraceIdentity {
 
@@ -105,6 +111,20 @@ public final class TraceIdentity {
     /** The {@code traceparent} to echo on the response and forward downstream. */
     public String toTraceparent() {
         return TraceContextCodec.format(traceId, spanId, traceFlags);
+    }
+
+    /**
+     * Make this hop's IDs the parent span of the current OTel {@link Context} until the
+     * returned {@link Scope} is closed, so spans started meanwhile are its children.
+     * Does nothing when an active span (agent or SDK) supplied the IDs: that span is
+     * already current and owns the context.
+     */
+    public Scope makeCurrent() {
+        if (agentPopulated) {
+            return Scope.noop();
+        }
+        TraceContextCodec.Parsed parsed = new TraceContextCodec.Parsed(traceId, spanId, traceFlags);
+        return Context.current().with(Span.wrap(TraceContextCodec.spanContext(parsed))).makeCurrent();
     }
 
     /**

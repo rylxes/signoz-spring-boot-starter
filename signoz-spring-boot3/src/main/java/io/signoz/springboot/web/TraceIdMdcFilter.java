@@ -1,5 +1,6 @@
 package io.signoz.springboot.web;
 
+import io.opentelemetry.context.Scope;
 import io.signoz.springboot.tracing.TraceContextCodec;
 import io.signoz.springboot.tracing.TraceIdentity;
 import jakarta.servlet.FilterChain;
@@ -31,6 +32,11 @@ import java.util.Map;
  *   <li><b>Freshly minted IDs</b> — when we're the edge of the system.</li>
  * </ol>
  *
+ * <p>When no OTel span is active, the identity is also made the current OTel context
+ * for the rest of the chain, so spans started by {@code @Traced} or {@code SigNozTracer}
+ * are children of this hop's span ID in the inbound trace. With an agent span active the
+ * agent owns the context and the filter leaves it alone.
+ *
  * <p>Spring Boot 3.x / {@code jakarta.servlet} version.
  *
  * @see io.signoz.springboot.web.TraceIdMdcFilter (SB2 counterpart uses javax.servlet)
@@ -57,7 +63,9 @@ public class TraceIdMdcFilter extends OncePerRequestFilter {
         response.setHeader(TraceIdentity.REQUEST_ID_HEADER, identity.getRequestId());
         response.setHeader(TraceContextCodec.TRACEPARENT_HEADER, identity.toTraceparent());
 
-        try {
+        // Without an active span, the identity also becomes the OTel context, so @Traced and
+        // SigNozTracer spans started while handling the request join its trace.
+        try (Scope ignored = identity.makeCurrent()) {
             filterChain.doFilter(request, response);
         } finally {
             for (String key : mdc.keySet()) {

@@ -48,10 +48,9 @@ MATRIX = [
     ("boot3.5-jdk21-patched", "3.5.16", "signoz-spring-boot3-starter", "21", "21", "17", PATCHED_3),
 ]
 
-# Checks that fail on every version so far: @Traced spans take their parent from the current OTel
-# context, which the starter's inbound filter doesn't set (it puts the trace in the MDC only).
-# Reported as GAP and compared between versions, but they don't fail the run.
-KNOWN_GAPS = {"@Traced span exported in the request's trace", "@Async span joins the request's trace"}
+# Checks that may fail without failing the run: reported as GAP and compared between versions.
+# Empty since @Traced spans join the request's trace (1.3.1 and earlier fail those two checks).
+KNOWN_GAPS = set()
 
 # Console text that means something went wrong at startup or while handling the request.
 BAD_CONSOLE = re.compile(

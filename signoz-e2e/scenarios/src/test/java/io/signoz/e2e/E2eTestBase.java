@@ -296,4 +296,10 @@ public abstract class E2eTestBase {
         assertThat(m.matches()).as("valid traceparent: " + traceparent).isTrue();
         return m.group(1);
     }
+
+    protected static String spanIdOf(String traceparent) {
+        java.util.regex.Matcher m = TRACEPARENT.matcher(traceparent == null ? "" : traceparent);
+        assertThat(m.matches()).as("valid traceparent: " + traceparent).isTrue();
+        return m.group(2);
+    }
 }

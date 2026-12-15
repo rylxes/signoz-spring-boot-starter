@@ -21,7 +21,10 @@ import reactor.core.publisher.Mono;
  *   <li>stores the MDC entries ({@code requestId}, and the snake_case trace keys when
  *       no agent owns them) in the Reactor context under {@link ReactiveMdc#CONTEXT_KEY},
  *       where {@code TracingWebClientFilter} picks them up for outbound calls;</li>
- *   <li>puts the same entries on the thread while the rest of the chain is subscribed.</li>
+ *   <li>puts the same entries on the thread while the rest of the chain is subscribed;</li>
+ *   <li>without an active OTel span, makes the identity the current OTel context for that
+ *       subscription too, so spans a handler starts join the request's trace (past a
+ *       thread hop, {@code SigNozTracer} finds it through the MDC instead).</li>
  * </ul>
  */
 public class TraceIdWebFilter implements WebFilter, Ordered {
@@ -44,7 +47,7 @@ public class TraceIdWebFilter implements WebFilter, Ordered {
         responseHeaders.set(TraceIdentity.REQUEST_ID_HEADER, identity.getRequestId());
         responseHeaders.set(TraceContextCodec.TRACEPARENT_HEADER, identity.toTraceparent());
 
-        return ReactiveMdc.scoped(() -> chain.filter(exchange), identity.mdcEntries());
+        return ReactiveMdc.scoped(() -> chain.filter(exchange), identity.mdcEntries(), identity);
     }
 
     @Override

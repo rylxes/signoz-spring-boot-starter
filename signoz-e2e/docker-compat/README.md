@@ -51,13 +51,14 @@ For each row and version, `run.py`:
 | secret masked in console / exported logs | The secret appears nowhere |
 | no errors in console | No `ERROR`, linkage errors or failed exports |
 | collector got the request's logs | Exported log records carry the trace ID |
-| `@Traced` span exported … | Spans reach the collector; see *Known gaps* |
+| `@Traced` span exported … | The `@Traced` spans reach the collector in the request's trace, also from the `@Async` thread |
 
 Each row also lists the jars in the packaged application that [OSV.dev](https://osv.dev) knows
 vulnerabilities for. Most come from the Spring Boot version, not the starter.
 
 A check that passes with the baseline and fails with a later version is a **regression**, and the
-run exits non-zero. So does any failure of a later version outside the known gaps.
+run exits non-zero. So does any failure of a later version outside `KNOWN_GAPS` in `run.py`
+(empty at present).
 
 ## Output
 
@@ -66,7 +67,6 @@ each build's log, its dependency list and the service's console.
 
 ## Known gaps
 
-`@Traced` spans take their parent from the current OpenTelemetry context, and the starter's
-inbound filter only puts the trace in the MDC. Exported spans therefore start their own trace
-instead of joining the request's. These two checks show `GAP` and don't fail the run, but they
-are still compared between versions.
+None at present. In 1.3.1 and earlier, `@Traced` spans started a trace of their own instead of
+joining the request's, because the inbound filter put the trace in the MDC only. A run with such a
+baseline shows the two `@Traced` trace checks failing for the baseline only.
