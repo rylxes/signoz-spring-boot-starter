@@ -2,6 +2,8 @@ package io.signoz.springboot.tracing;
 
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.trace.TraceFlags;
+import io.opentelemetry.api.trace.TraceState;
 import org.slf4j.MDC;
 
 import java.util.Locale;
@@ -79,6 +81,25 @@ public final class TraceContextCodec {
         // wire is worse than none (receivers reject it, or worse, half-parse it).
         Parsed parsed = parse(format(traceId, spanId, isEmpty(flags) ? "01" : flags));
         return parsed == null ? null : format(parsed.traceId, parsed.spanId, parsed.traceFlags);
+    }
+
+    /**
+     * The trace identity in the current thread's MDC as an OTel {@link SpanContext}, or
+     * {@code null} when the MDC carries none. Agentless inbound paths keep the request's
+     * identity in the MDC only, so this is how spans started there find their parent.
+     */
+    public static SpanContext mdcSpanContext() {
+        Parsed parsed = parse(mdcTraceparent());
+        return parsed == null ? null : spanContext(parsed);
+    }
+
+    /**
+     * {@code parsed} as a remote-parent {@link SpanContext}: a span started under it joins
+     * that trace as a child of that span ID.
+     */
+    public static SpanContext spanContext(Parsed parsed) {
+        return SpanContext.createFromRemoteParent(parsed.traceId, parsed.spanId,
+                TraceFlags.fromHex(parsed.traceFlags, 0), TraceState.getDefault());
     }
 
     /**

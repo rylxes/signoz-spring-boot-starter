@@ -2,6 +2,7 @@ package io.signoz.e2e.app.reactive;
 
 import io.signoz.e2e.app.common.Observations;
 import io.signoz.springboot.annotation.SigNozLog;
+import io.signoz.springboot.annotation.Traced;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -55,6 +56,13 @@ public class ReactiveEndpoints {
     public Mono<String> echo(@RequestBody String body) {
         log.info("echo received {} bytes", body.length());
         return Mono.just(body);
+    }
+
+    @Traced(operationName = "e2e.rx-traced")
+    @GetMapping(value = "/traced", produces = MediaType.TEXT_PLAIN_VALUE)
+    public Mono<String> traced() {
+        log.info("inside the traced handler");
+        return Mono.just("traced");
     }
 
     @GetMapping("/leaf")

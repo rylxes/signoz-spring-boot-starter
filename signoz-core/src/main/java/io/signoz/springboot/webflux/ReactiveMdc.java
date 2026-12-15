@@ -1,5 +1,6 @@
 package io.signoz.springboot.webflux;
 
+import io.opentelemetry.context.Scope;
 import io.signoz.springboot.tracing.TraceContextCodec;
 import io.signoz.springboot.tracing.TraceIdentity;
 import io.signoz.springboot.usercontext.UserContextEnricher;
@@ -118,10 +119,22 @@ public final class ReactiveMdc {
      * whether or not the filter chain defers its own invocation.
      */
     static Mono<Void> scoped(final Supplier<Mono<Void>> source, final Map<String, String> entries) {
+        return scoped(source, entries, null);
+    }
+
+    /**
+     * {@link #scoped(Supplier, Map)} that also makes {@code identity}'s trace the current
+     * OTel context while subscribing ({@link TraceIdentity#makeCurrent()}), so spans a
+     * handler starts synchronously join the request's trace. {@code identity} may be
+     * {@code null}.
+     */
+    static Mono<Void> scoped(final Supplier<Mono<Void>> source, final Map<String, String> entries,
+                             final TraceIdentity identity) {
         return new Mono<Void>() {
             @Override
             public void subscribe(CoreSubscriber<? super Void> actual) {
                 Map<String, String> previous = apply(entries);
+                Scope otelScope = identity != null ? identity.makeCurrent() : Scope.noop();
                 try {
                     Mono<Void> downstream;
                     try {
@@ -132,6 +145,7 @@ public final class ReactiveMdc {
                     }
                     downstream.contextWrite(ctx -> withEntries(ctx, entries)).subscribe(actual);
                 } finally {
+                    otelScope.close();
                     restore(entries, previous);
                 }
             }

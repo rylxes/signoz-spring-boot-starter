@@ -83,6 +83,8 @@ public class OpenTelemetrySdkConfig implements DisposableBean {
         SdkTracerProvider tracerProvider = SdkTracerProvider.builder()
                 .setResource(resource)
                 .setSampler(sampler)
+                // Lets an X-Request-ID-only request's server span keep the trace ID derived from it.
+                .setIdGenerator(RequestTraceIdGenerator.INSTANCE)
                 .addSpanProcessor(BatchSpanProcessor.builder(spanExporter)
                         .setScheduleDelay(
                                 Duration.ofMillis(tracingProps.getExportScheduleDelayMs()))

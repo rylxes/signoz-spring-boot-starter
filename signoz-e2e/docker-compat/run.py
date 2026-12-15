@@ -48,10 +48,10 @@ MATRIX = [
     ("boot3.5-jdk21-patched", "3.5.16", "signoz-spring-boot3-starter", "21", "21", "17", PATCHED_3),
 ]
 
-# Checks that fail on every version so far: @Traced spans take their parent from the current OTel
-# context, which the starter's inbound filter doesn't set (it puts the trace in the MDC only).
-# Reported as GAP and compared between versions, but they don't fail the run.
-KNOWN_GAPS = {"@Traced span exported in the request's trace", "@Async span joins the request's trace"}
+# Checks that may fail without failing the run: reported as GAP and compared between versions.
+# Empty since @Traced spans join the request's trace (1.3.1 and earlier fail those two checks) and
+# requests are exported as server spans (1.3.2 builds before that fail the last three).
+KNOWN_GAPS = set()
 
 # Console text that means something went wrong at startup or while handling the request.
 BAD_CONSOLE = re.compile(
@@ -165,7 +165,7 @@ def run_service(combo, version, build_dir, service):
         console = sh("docker", "logs", name, check=False).stdout or ""
         sh("docker", "rm", "-f", name, check=False)
     return dict(response=response, console=console, error=error,
-                trace_id=trace_id, canary=canary)
+                trace_id=trace_id, parent_id=parent_id, canary=canary)
 
 
 def json_lines(text):
@@ -178,8 +178,13 @@ def json_lines(text):
                 pass
 
 
+# OTLP JSON span kind for SERVER.
+SPAN_KIND_SERVER = 2
+
+
 def collector_records(path, service):
-    """Log bodies with their trace IDs, and span names with theirs, for one service."""
+    """Log bodies with their trace IDs, and spans (name, kind, trace, span and parent IDs), for one
+    service."""
     logs, spans = [], []
     if not path.exists():
         return logs, spans
@@ -196,7 +201,9 @@ def collector_records(path, service):
                         if kind == "resourceLogs":
                             logs.append((json.dumps(item.get("body", {})), item.get("traceId", "")))
                         else:
-                            spans.append((item.get("name", ""), item.get("traceId", "")))
+                            spans.append(dict(name=item.get("name", ""), kind=item.get("kind", 0),
+                                              trace=item.get("traceId", ""), span=item.get("spanId", ""),
+                                              parent=item.get("parentSpanId", "")))
     return logs, spans
 
 
@@ -213,6 +220,12 @@ def check(run, otel_file, service):
 
     time.sleep(2)  # collector file flush
     logs, spans = collector_records(otel_file, service)
+    def server_span(name):
+        return next((s for s in spans if s["kind"] == SPAN_KIND_SERVER and s["trace"] == tid
+                     and s["name"] == name), None)
+
+    server, echo = server_span("GET /work"), server_span("GET /echo")
+    sync = next((s for s in spans if s["name"] == "compat.sync-work" and s["trace"] == tid), None)
     bad = sorted(set(m.group(0) for m in BAD_CONSOLE.finditer(console)))
     results = [
         ("starts and serves", run["error"] is None and bool(resp), run["error"] or ""),
@@ -228,12 +241,20 @@ def check(run, otel_file, service):
         ("collector got the request's logs",
          any("processing order" in b and t == tid for b, t in logs), "%d log records" % len(logs)),
         ("secret masked in exported logs", not any(canary in b for b, _ in logs), ""),
-        ("@Traced span exported in the request's trace",
-         any(n == "compat.sync-work" and t == tid for n, t in spans), "%d spans" % len(spans)),
+        ("@Traced span exported in the request's trace", sync is not None, "%d spans" % len(spans)),
         ("@Traced span exported from the @Async thread",
-         any(n == "compat.async-work" for n, _ in spans), ""),
+         any(s["name"] == "compat.async-work" for s in spans), ""),
         ("@Async span joins the request's trace",
-         any(n == "compat.async-work" and t == tid for n, t in spans), ""),
+         any(s["name"] == "compat.async-work" and s["trace"] == tid for s in spans), ""),
+        ("server span exported under the caller",
+         server is not None and server["parent"] == run["parent_id"],
+         server and "%s parent=%s" % (server["name"], server["parent"])),
+        ("@Traced span under the server span",
+         server is not None and sync is not None and sync["parent"] == server["span"],
+         sync and "parent=%s" % sync["parent"]),
+        ("RestTemplate call's server span under it",
+         server is not None and echo is not None and echo["parent"] == server["span"],
+         echo and "parent=%s" % echo["parent"]),
     ]
     return [dict(name=n, ok=bool(ok), detail=str(d or "")) for n, ok, d in results]
 
