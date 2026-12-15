@@ -4,11 +4,9 @@ import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
-import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
-import io.opentelemetry.sdk.trace.export.SpanExporter;
 import io.signoz.springboot.annotation.Traced;
 import io.signoz.springboot.async.TracingTaskDecorator;
 import org.junit.jupiter.api.AfterEach;
@@ -20,10 +18,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -42,7 +36,7 @@ class TracedSpanParentTest {
     private static final String TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
     private static final String SPAN_ID = "00f067aa0ba902b7";
 
-    private final InMemoryExporter exporter = new InMemoryExporter();
+    private final InMemorySpanExporter exporter = new InMemorySpanExporter();
     private SdkTracerProvider tracerProvider;
     private AnnotationConfigApplicationContext ctx;
     private SigNozTracer tracer;
@@ -177,39 +171,6 @@ class TracedSpanParentTest {
     static class Worker {
         @Traced(operationName = "worker.work")
         public void work() {
-        }
-    }
-
-    static final class InMemoryExporter implements SpanExporter {
-        private final List<SpanData> spans = Collections.synchronizedList(new ArrayList<SpanData>());
-
-        SpanData only(String name) {
-            List<SpanData> named = new ArrayList<SpanData>();
-            synchronized (spans) {
-                for (SpanData s : spans) {
-                    if (s.getName().equals(name)) {
-                        named.add(s);
-                    }
-                }
-            }
-            assertThat(named).hasSize(1);
-            return named.get(0);
-        }
-
-        @Override
-        public CompletableResultCode export(Collection<SpanData> batch) {
-            spans.addAll(batch);
-            return CompletableResultCode.ofSuccess();
-        }
-
-        @Override
-        public CompletableResultCode flush() {
-            return CompletableResultCode.ofSuccess();
-        }
-
-        @Override
-        public CompletableResultCode shutdown() {
-            return CompletableResultCode.ofSuccess();
         }
     }
 }

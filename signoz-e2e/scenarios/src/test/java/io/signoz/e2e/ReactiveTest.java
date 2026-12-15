@@ -120,6 +120,23 @@ class ReactiveTest extends E2eTestBase {
     }
 
     @Test
+    void eachRequestIsExportedAsAServerSpanOnWebFlux() throws Exception {
+        ServiceProcess a = startSingle(only("signoz.tracing.enabled", "true"));
+
+        Http.Response r = Http.get(a.baseUrl() + "/e2e/traced", headers("traceparent", INBOUND));
+        assertThat(r.body).isEqualTo("traced");
+
+        OtlpReceiver.ReceivedSpan server = awaitServerSpan("e2e-a", TRACE);
+        assertThat(server.name).isEqualTo("GET /e2e/traced");
+        assertThat(server.parentSpanId).isEqualTo(spanIdOf(INBOUND));
+        assertThat(server.attributes).containsEntry("http.route", "/e2e/traced")
+                .containsEntry("http.response.status_code", "200");
+        assertThat(spanIdOf(r.header("traceparent"))).isEqualTo(server.spanId);
+        assertThat(awaitSpan("e2e.rx-traced").parentSpanId).isEqualTo(server.spanId);
+        assertHealthy(a);
+    }
+
+    @Test
     void userContextComesFromReactiveSecurity() throws Exception {
         ServiceProcess a = startSingle(only("signoz.user-context.enabled", "true"));
 

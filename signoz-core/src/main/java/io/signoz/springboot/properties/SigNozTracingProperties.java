@@ -1,6 +1,11 @@
 package io.signoz.springboot.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.NestedConfigurationProperty;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Tracing-specific configuration nested under {@code signoz.tracing.*}.
@@ -11,6 +16,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *     enabled: true
  *     sample-rate: 1.0
  *     propagation: W3C
+ *     server-spans:
+ *       enabled: true      # unset: on, unless Micrometer Tracing or Sleuth (OTel bridge) owns them
+ *       exclude-paths: [/actuator/**]
  * </pre>
  */
 @ConfigurationProperties(prefix = "signoz.tracing")
@@ -50,6 +58,10 @@ public class SigNozTracingProperties {
      */
     private long exportScheduleDelayMs = 1000L;
 
+    /** A SERVER span per inbound HTTP request when the OpenTelemetry Java agent is absent. */
+    @NestedConfigurationProperty
+    private ServerSpans serverSpans = new ServerSpans();
+
     // --- Getters & Setters ---
 
     public boolean isEnabled() { return enabled; }
@@ -67,5 +79,33 @@ public class SigNozTracingProperties {
     public long getExportScheduleDelayMs() { return exportScheduleDelayMs; }
     public void setExportScheduleDelayMs(long exportScheduleDelayMs) {
         this.exportScheduleDelayMs = exportScheduleDelayMs;
+    }
+
+    public ServerSpans getServerSpans() { return serverSpans; }
+    public void setServerSpans(ServerSpans serverSpans) { this.serverSpans = serverSpans; }
+
+    /** {@code signoz.tracing.server-spans.*}. */
+    public static class ServerSpans {
+
+        /**
+         * Whether to export a SERVER span for each inbound HTTP request (without the OpenTelemetry
+         * Java agent). Unset means on, unless Micrometer Tracing or Spring Cloud Sleuth with the
+         * OpenTelemetry bridge is active, which create their own; {@code true} forces them on.
+         */
+        private Boolean enabled;
+
+        /** Ant-style request paths that get no server span. Actuator and health checks by default. */
+        private List<String> excludePaths = new ArrayList<String>(Arrays.asList(
+                "/actuator/**",
+                "/health",
+                "/health/**",
+                "/favicon.ico"
+        ));
+
+        public Boolean getEnabled() { return enabled; }
+        public void setEnabled(Boolean enabled) { this.enabled = enabled; }
+
+        public List<String> getExcludePaths() { return excludePaths; }
+        public void setExcludePaths(List<String> excludePaths) { this.excludePaths = excludePaths; }
     }
 }

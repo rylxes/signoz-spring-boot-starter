@@ -103,9 +103,10 @@ public class InventoryService {
 A span is a child of the span current when the method is called. Without one (no agent), it joins
 the trace the starter put in the MDC: an HTTP request's, or a Kafka, SQS, gRPC or STOMP message's.
 It does so across `@Async` hops on executors decorated by the starter. An HTTP request's spans are
-children of the span ID the filter generated for this hop. That ID is in the request's logs and on
-the response's `traceparent`, but no span is exported for it, so SigNoz shows the request's
-`@Traced` spans in the caller's trace without a server span above them.
+children of the request's [server span](TRACING.md#server-spans), whose ID is in the request's logs
+and on the response's `traceparent`. With server spans switched off they are children of a span ID
+the filter generates for the hop, which no span is exported for, so SigNoz shows them in the
+caller's trace without a server span above them.
 
 With the OpenTelemetry Java agent present, spans are created with the agent's tracer and appear in
 the agent's traces. Switch off with `signoz.tracing.enabled: false`.

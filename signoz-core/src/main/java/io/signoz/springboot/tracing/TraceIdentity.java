@@ -28,6 +28,10 @@ import java.util.UUID;
  * <p>Without an active span the filters also make this identity the current OTel
  * {@link Context} ({@link #makeCurrent()}), so spans the application starts while
  * handling the request ({@code @Traced}, {@code SigNozTracer}) join its trace.
+ *
+ * <p>When {@link HttpServerSpans} started a server span for the request, the identity is
+ * that span's ({@link #getServerSpan()}): the span is exported, so the request's own spans
+ * and the caller's span are joined in one tree.
  */
 public final class TraceIdentity {
 
@@ -41,14 +45,16 @@ public final class TraceIdentity {
     private final String traceFlags;
     private final String requestId;
     private final boolean agentPopulated;
+    private final Span serverSpan;
 
     private TraceIdentity(String traceId, String spanId, String traceFlags,
-                          String requestId, boolean agentPopulated) {
+                          String requestId, boolean agentPopulated, Span serverSpan) {
         this.traceId = traceId;
         this.spanId = spanId;
         this.traceFlags = traceFlags;
         this.requestId = requestId;
         this.agentPopulated = agentPopulated;
+        this.serverSpan = serverSpan;
     }
 
     /**
@@ -84,7 +90,20 @@ public final class TraceIdentity {
         }
 
         String requestId = inboundRequestId != null ? inboundRequestId : traceId;
-        return new TraceIdentity(traceId, spanId, traceFlags, requestId, agentPopulated);
+        return new TraceIdentity(traceId, spanId, traceFlags, requestId, agentPopulated, null);
+    }
+
+    /** The identity of a server span started for the request (see {@link HttpServerSpans}). */
+    static TraceIdentity forServerSpan(Span serverSpan, String requestIdHeader) {
+        SpanContext ctx = serverSpan.getSpanContext();
+        String inboundRequestId = trimToNull(requestIdHeader);
+        return new TraceIdentity(ctx.getTraceId(), ctx.getSpanId(), ctx.getTraceFlags().asHex(),
+                inboundRequestId != null ? inboundRequestId : ctx.getTraceId(), false, serverSpan);
+    }
+
+    /** The trace ID an inbound {@code X-Request-ID} maps to. */
+    static String traceIdForRequestId(String requestId) {
+        return normalizeToHex(requestId, 32);
     }
 
     public String getTraceId() {
@@ -108,6 +127,15 @@ public final class TraceIdentity {
         return agentPopulated;
     }
 
+    /**
+     * The server span started for this request, which the filter ends when the response
+     * completes, or {@code null} when none was started (the agent or another tracer owns the
+     * request, server spans are off, or the path is excluded).
+     */
+    public Span getServerSpan() {
+        return serverSpan;
+    }
+
     /** The {@code traceparent} to echo on the response and forward downstream. */
     public String toTraceparent() {
         return TraceContextCodec.format(traceId, spanId, traceFlags);
@@ -122,6 +150,9 @@ public final class TraceIdentity {
     public Scope makeCurrent() {
         if (agentPopulated) {
             return Scope.noop();
+        }
+        if (serverSpan != null) {
+            return serverSpan.makeCurrent();
         }
         TraceContextCodec.Parsed parsed = new TraceContextCodec.Parsed(traceId, spanId, traceFlags);
         return Context.current().with(Span.wrap(TraceContextCodec.spanContext(parsed))).makeCurrent();
@@ -142,7 +173,7 @@ public final class TraceIdentity {
         return Collections.unmodifiableMap(entries);
     }
 
-    private static String trimToNull(String value) {
+    static String trimToNull(String value) {
         if (value == null) return null;
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;

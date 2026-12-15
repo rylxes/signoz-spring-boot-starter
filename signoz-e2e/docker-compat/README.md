@@ -52,6 +52,9 @@ For each row and version, `run.py`:
 | no errors in console | No `ERROR`, linkage errors or failed exports |
 | collector got the request's logs | Exported log records carry the trace ID |
 | `@Traced` span exported … | The `@Traced` spans reach the collector in the request's trace, also from the `@Async` thread |
+| server span exported under the caller | A `SERVER` span in the request's trace whose parent is the `traceparent`'s span |
+| `@Traced` span under the server span | The `@Traced` span's parent is that server span |
+| RestTemplate call's server span under it | The `/echo` call's server span hangs under `/work`'s |
 
 Each row also lists the jars in the packaged application that [OSV.dev](https://osv.dev) knows
 vulnerabilities for. Most come from the Spring Boot version, not the starter.
@@ -69,4 +72,11 @@ each build's log, its dependency list and the service's console.
 
 None at present. In 1.3.1 and earlier, `@Traced` spans started a trace of their own instead of
 joining the request's, because the inbound filter put the trace in the MDC only. A run with such a
-baseline shows the two `@Traced` trace checks failing for the baseline only.
+baseline shows the two `@Traced` trace checks failing for the baseline only. Builds without
+[server spans](../../docs/TRACING.md#server-spans) (1.3.1 and earlier, and 1.3.2 before them) fail
+the three server-span checks the same way.
+
+To compare an unreleased change with the version already in `~/.m2`, install the change under a
+version of its own instead of overwriting it, for example from a copy of the tree:
+`mvn versions:set -DnewVersion=1.3.2-server-spans -DgenerateBackupPoms=false && mvn install -DskipTests`,
+then `run.py --versions 1.3.2 1.3.2-server-spans`.
