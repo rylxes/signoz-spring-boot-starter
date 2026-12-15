@@ -5,10 +5,13 @@ import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanBuilder;
+import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import io.signoz.springboot.detect.AgentDetector;
 import org.springframework.stereotype.Component;
 
 /**
@@ -29,6 +32,12 @@ import org.springframework.stereotype.Component;
  *       tracer.end(span);
  *   }
  * </pre>
+ *
+ * <p>New spans are children of the current span. Without one, and without the OTel Java
+ * agent, they are children of the trace identity in the MDC: the inbound filters and the
+ * Kafka, SQS, gRPC and STOMP consumers keep the request's trace there, and it follows
+ * {@code @Async} hops and (on Spring Boot 3) reactive thread hops that the OTel context
+ * does not.
  */
 @Component
 public class SigNozTracer {
@@ -43,7 +52,7 @@ public class SigNozTracer {
      * Creates and starts a new span. The caller is responsible for ending it.
      */
     public Span startSpan(String operationName) {
-        return tracer.spanBuilder(operationName)
+        return spanBuilder(operationName)
                 .setSpanKind(SpanKind.INTERNAL)
                 .startSpan();
     }
@@ -52,7 +61,7 @@ public class SigNozTracer {
      * Creates and starts a new span with the given kind.
      */
     public Span startSpan(String operationName, SpanKind kind) {
-        return tracer.spanBuilder(operationName)
+        return spanBuilder(operationName)
                 .setSpanKind(kind)
                 .startSpan();
     }
@@ -145,9 +154,29 @@ public class SigNozTracer {
     }
 
     /**
-     * Exposes a {@link SpanBuilder} for custom span configuration.
+     * Exposes a {@link SpanBuilder} for custom span configuration. Its parent is the
+     * current span or, failing that, the MDC's trace identity (see the class comment);
+     * {@code setParent} and {@code setNoParent} still override it.
      */
     public SpanBuilder spanBuilder(String operationName) {
-        return tracer.spanBuilder(operationName);
+        SpanBuilder builder = tracer.spanBuilder(operationName);
+        Context mdcParent = mdcParent();
+        if (mdcParent != null) {
+            builder.setParent(mdcParent);
+        }
+        return builder;
+    }
+
+    /**
+     * The current context with the MDC's trace identity as its span, or {@code null} when a
+     * span is already current, the MDC holds no identity, or the agent owns the context.
+     */
+    private static Context mdcParent() {
+        Context current = Context.current();
+        if (Span.fromContext(current).getSpanContext().isValid() || AgentDetector.isAgentPresent()) {
+            return null;
+        }
+        SpanContext fromMdc = TraceContextCodec.mdcSpanContext();
+        return fromMdc == null ? null : current.with(Span.wrap(fromMdc));
     }
 }

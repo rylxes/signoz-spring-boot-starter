@@ -304,13 +304,66 @@ class FeatureIsolationTest extends E2eTestBase {
     void tracedMethodsAreExportedAsSpans() throws Exception {
         ServiceProcess a = startSingle(only("signoz.tracing.enabled", "true"));
 
-        assertThat(json(Http.get(a.baseUrl() + "/e2e/traced"))).containsEntry("result", "traced");
+        Http.Response r = Http.get(a.baseUrl() + "/e2e/traced", headers("traceparent", INBOUND));
+        assertThat(json(r)).containsEntry("result", "traced");
 
         OtlpReceiver.ReceivedSpan span = Await.until(() -> receiver().spans().stream()
                 .filter(s -> "e2e.traced".equals(s.name)).findFirst().orElse(null), 15_000, "span e2e.traced; got " + receiver().spans());
         assertThat(span.service()).isEqualTo("e2e-a");
         assertThat(span.attributes).containsEntry("feature", "traced");
-        assertThat(span.traceId).matches(HEX32);
+        // In the inbound trace, under the span ID this hop answered with (and logged).
+        assertThat(span.traceId).isEqualTo(TRACE);
+        assertThat(span.parentSpanId).isEqualTo(spanIdOf(r.header("traceparent")));
+        assertHealthy(a);
+    }
+
+    @Test
+    void eachRequestIsExportedAsAServerSpanUnderTheCaller() throws Exception {
+        ServiceProcess a = startSingle(only("signoz.tracing.enabled", "true"));
+
+        Http.Response r = Http.get(a.baseUrl() + "/e2e/traced", headers("traceparent", INBOUND));
+        Map<String, Object> body = json(r);
+
+        OtlpReceiver.ReceivedSpan server = awaitServerSpan("e2e-a", TRACE);
+        assertThat(server.name).isEqualTo("GET /e2e/traced");
+        assertThat(server.parentSpanId).isEqualTo(spanIdOf(INBOUND));
+        assertThat(server.attributes).containsEntry("http.request.method", "GET")
+                .containsEntry("http.route", "/e2e/traced")
+                .containsEntry("http.response.status_code", "200");
+        assertThat(server.status).isEqualTo("STATUS_CODE_UNSET");
+        // The span ID the hop answered with and logged is the exported span's, and the @Traced
+        // span hangs under it.
+        assertThat(spanIdOf(r.header("traceparent"))).isEqualTo(server.spanId);
+        assertThat(body).containsEntry("span_id", server.spanId);
+        assertThat(awaitSpan("e2e.traced").parentSpanId).isEqualTo(server.spanId);
+        assertHealthy(a);
+    }
+
+    @Test
+    void serverSpansFormOneTreeAcrossServices() throws Exception {
+        Pair pair = startPair(only("signoz.tracing.enabled", "true", "signoz.outbound.enabled", "true"));
+
+        json(Http.get(pair.a.baseUrl() + "/e2e/chain/rest", headers("traceparent", INBOUND)));
+
+        OtlpReceiver.ReceivedSpan a = awaitServerSpan("e2e-a", TRACE);
+        OtlpReceiver.ReceivedSpan b = awaitServerSpan("e2e-b", TRACE);
+        assertThat(a.parentSpanId).isEqualTo(spanIdOf(INBOUND));
+        assertThat(b.name).isEqualTo("GET /e2e/leaf");
+        assertThat(b.parentSpanId).isEqualTo(a.spanId);
+        assertHealthy(pair.a);
+        assertHealthy(pair.b);
+    }
+
+    @Test
+    void serverSpansSwitchedOffLeaveTheMintedHop() throws Exception {
+        ServiceProcess a = startSingle(only("signoz.tracing.enabled", "true",
+                "signoz.tracing.server-spans.enabled", "false"));
+
+        Http.Response r = Http.get(a.baseUrl() + "/e2e/traced", headers("traceparent", INBOUND));
+        assertThat(json(r)).containsEntry("result", "traced");
+
+        assertThat(awaitSpan("e2e.traced").parentSpanId).isEqualTo(spanIdOf(r.header("traceparent")));
+        assertThat(receiver().spans()).noneMatch(OtlpReceiver.ReceivedSpan::isServer);
         assertHealthy(a);
     }
 

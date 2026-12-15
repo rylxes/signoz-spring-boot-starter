@@ -1,5 +1,7 @@
 package io.signoz.springboot.web;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.mock.web.MockFilterChain;
@@ -8,6 +10,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -35,6 +38,28 @@ class TraceIdMdcFilterInboundTest {
                 .containsEntry("span_id", traceparent.substring(36, 52))
                 .containsEntry("requestId", TRACE_ID);
         assertThat(MDC.get("trace_id")).isNull();
+    }
+
+    @Test
+    void runsTheChainWithTheIdentityAsTheCurrentOtelSpan() throws Exception {
+        // So @Traced and SigNozTracer spans started while serving the request join its trace.
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
+        request.addHeader("traceparent", "00-" + TRACE_ID + "-" + PARENT_SPAN + "-01");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicReference<SpanContext> seen = new AtomicReference<>();
+
+        new TraceIdMdcFilter().doFilter(request, response, new MockFilterChain() {
+            @Override
+            public void doFilter(jakarta.servlet.ServletRequest req, jakarta.servlet.ServletResponse res) {
+                seen.set(Span.current().getSpanContext());
+            }
+        });
+
+        String traceparent = response.getHeader("traceparent");
+        assertThat(seen.get().getTraceId()).isEqualTo(TRACE_ID);
+        assertThat(seen.get().getSpanId()).isEqualTo(traceparent.substring(36, 52));
+        assertThat(seen.get().isSampled()).isTrue();
+        assertThat(Span.current().getSpanContext().isValid()).isFalse();
     }
 
     @Test

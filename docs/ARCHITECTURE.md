@@ -182,6 +182,25 @@ fills the gap. There is no double-instrumentation path.
   propagation is exact. Thread MDC is set while the filter chain is subscribed;
   on Spring Boot 3 Reactor's automatic context propagation restores it on every
   hop, on Spring Boot 2 handlers use `ReactiveMdc.onNext(...)` past the first hop.
+- **OTel context**: without the agent, both HTTP filters also make the
+  request's identity the current OTel `Context` (`TraceIdentity.makeCurrent()`;
+  WebFlux only while the chain is subscribed). `SigNozTracer.spanBuilder`
+  falls back to the MDC identity (`TraceContextCodec.mdcSpanContext()`) when no
+  span is current, which covers the message consumers and reactive thread hops.
+  `TracingTaskDecorator` and `TracingExecutorService` carry the OTel `Context`
+  as well as the MDC. With the agent, all of this is skipped: the agent owns
+  the context.
+- **Server spans**: without the agent, the filters get `HttpServerSpans`
+  (`SigNozTracingAutoConfiguration`, guarded by `OnMissingAgentCondition` and
+  `OnServerSpansCondition`) and call `HttpServerSpans.start` instead of
+  `TraceIdentity.resolve`: a `SERVER` span, child of the inbound `traceparent`,
+  whose IDs become the identity (MDC, response `traceparent`, OTel context).
+  Servlet: ended after the chain, or by an `AsyncListener` when the request went
+  asynchronous. WebFlux: ended when the chain completes or is cancelled, or on
+  the error response's `beforeCommit`. `OnServerSpansCondition` checks the
+  classpath and properties, not beans, so it is independent of
+  auto-configuration order. `RequestTraceIdGenerator` (the starter SDK's
+  `IdGenerator`) keeps the X-Request-ID-derived trace ID for a root server span.
 - **MDC key names**: every inbound path writes the OTel-native `trace_id` /
   `span_id` / `trace_flags` (the same keys the OTel agent uses): both HTTP filters
   via `TraceIdentity`, and the Kafka, SQS, gRPC and STOMP consumers via

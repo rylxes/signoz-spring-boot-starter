@@ -1,5 +1,8 @@
 package io.signoz.springboot.async;
 
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
+import io.signoz.springboot.detect.AgentDetector;
 import org.slf4j.MDC;
 
 import java.util.Collection;
@@ -15,11 +18,13 @@ import java.util.concurrent.TimeoutException;
 
 /**
  * An {@link ExecutorService} wrapper that propagates the SLF4J {@link MDC} context
- * to every submitted task.
+ * and the OpenTelemetry {@link Context} to every submitted task.
  *
  * <p>Each {@link Runnable} or {@link Callable} is decorated so that the MDC snapshot
  * from the calling thread is restored in the worker thread before the task executes,
- * and cleared after it completes.
+ * and cleared after it completes. The caller's OTel context is current while the task
+ * runs, so spans it starts are children of the caller's span (skipped with the
+ * OpenTelemetry Java agent, which propagates the context itself).
  *
  * <p>All other {@code ExecutorService} methods delegate to the underlying service.
  */
@@ -112,15 +117,18 @@ public class TracingExecutorService implements ExecutorService {
      */
     private Runnable wrapRunnable(final Runnable task) {
         final Map<String, String> contextMap = MDC.getCopyOfContextMap();
+        final Context otelContext = capturedOtelContext();
         return new Runnable() {
             @Override
             public void run() {
                 if (contextMap != null) {
                     MDC.setContextMap(contextMap);
                 }
+                Scope scope = otelContext != null ? otelContext.makeCurrent() : Scope.noop();
                 try {
                     task.run();
                 } finally {
+                    scope.close();
                     MDC.clear();
                 }
             }
@@ -132,19 +140,27 @@ public class TracingExecutorService implements ExecutorService {
      */
     private <T> Callable<T> wrapCallable(final Callable<T> task) {
         final Map<String, String> contextMap = MDC.getCopyOfContextMap();
+        final Context otelContext = capturedOtelContext();
         return new Callable<T>() {
             @Override
             public T call() throws Exception {
                 if (contextMap != null) {
                     MDC.setContextMap(contextMap);
                 }
+                Scope scope = otelContext != null ? otelContext.makeCurrent() : Scope.noop();
                 try {
                     return task.call();
                 } finally {
+                    scope.close();
                     MDC.clear();
                 }
             }
         };
+    }
+
+    /** The caller's OTel context, or {@code null} when the agent propagates it. */
+    private static Context capturedOtelContext() {
+        return AgentDetector.isAgentPresent() ? null : Context.current();
     }
 
     /**

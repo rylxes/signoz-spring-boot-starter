@@ -57,7 +57,8 @@ off except the one under test, which also proves each switch turns its feature o
 | RestTemplate, WebClient | Trace and request ID reach the peer, also on a round trip A → B → A; outbound log line; nothing propagated when switched off |
 | Kafka, SQS, gRPC, STOMP | The consumer's or handler's log lines carry the producer's trace (STOMP from the frame or from the handshake) |
 | `@Async` | Worker thread keeps the request's IDs; switched off, it doesn't |
-| `@Traced` | Span exported with its tags |
+| `@Traced` | Span exported with its tags, under the request's server span |
+| Server spans | One `SERVER` span per request: child of the inbound `traceparent`, its ID in the logs and on the response, route and status attributes; B's under A's across a call; none when switched off; on Spring MVC and WebFlux |
 | HTTP access log | One line per request with status; bodies captured; excluded paths skipped; 401 and 404 logged with their real status |
 | User context | `userId` and `userRoles` from Spring Security (HTTP Basic), on Spring MVC and WebFlux |
 | `@AuditLog`, `@Masked` | Audit line with outcome and resource; the masked argument never logged, while the method gets the real value |

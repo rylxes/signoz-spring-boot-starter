@@ -242,7 +242,8 @@ public final class OtlpReceiver implements AutoCloseable {
                         for (Span s : ss.getSpansList()) {
                             spans.add(new ReceivedSpan(resource, s.getName(), hex(s.getTraceId().toByteArray()),
                                     hex(s.getSpanId().toByteArray()), hex(s.getParentSpanId().toByteArray()),
-                                    attributes(s.getAttributesList())));
+                                    attributes(s.getAttributesList()), s.getKind().name(),
+                                    s.getStatus().getCode().name()));
                         }
                     }
                 }
@@ -348,24 +349,35 @@ public final class OtlpReceiver implements AutoCloseable {
         public final String spanId;
         public final String parentSpanId;
         public final Map<String, String> attributes;
+        /** {@code SPAN_KIND_SERVER}, {@code SPAN_KIND_INTERNAL}, … */
+        public final String kind;
+        /** {@code STATUS_CODE_UNSET}, {@code STATUS_CODE_OK} or {@code STATUS_CODE_ERROR}. */
+        public final String status;
 
         ReceivedSpan(Map<String, String> resource, String name, String traceId, String spanId, String parentSpanId,
-                     Map<String, String> attributes) {
+                     Map<String, String> attributes, String kind, String status) {
             this.resource = resource;
             this.name = name;
             this.traceId = traceId;
             this.spanId = spanId;
             this.parentSpanId = parentSpanId;
             this.attributes = attributes;
+            this.kind = kind;
+            this.status = status;
         }
 
         public String service() {
             return resource.get("service.name");
         }
 
+        public boolean isServer() {
+            return "SPAN_KIND_SERVER".equals(kind);
+        }
+
         @Override
         public String toString() {
-            return "span[" + service() + " " + name + " trace=" + traceId + " attrs=" + attributes + "]";
+            return "span[" + service() + " " + name + " " + kind + " trace=" + traceId + " span=" + spanId
+                    + " parent=" + parentSpanId + " attrs=" + attributes + "]";
         }
     }
 

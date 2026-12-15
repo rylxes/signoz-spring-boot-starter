@@ -1,5 +1,6 @@
 package io.signoz.e2e;
 
+import io.signoz.e2e.support.Await;
 import io.signoz.e2e.support.Http;
 import io.signoz.e2e.support.OtlpReceiver;
 import io.signoz.e2e.support.Ports;
@@ -295,5 +296,31 @@ public abstract class E2eTestBase {
         java.util.regex.Matcher m = TRACEPARENT.matcher(traceparent == null ? "" : traceparent);
         assertThat(m.matches()).as("valid traceparent: " + traceparent).isTrue();
         return m.group(1);
+    }
+
+    /** The one SERVER span {@code service} exported in {@code traceId}. */
+    protected static OtlpReceiver.ReceivedSpan awaitServerSpan(String service, String traceId) {
+        return Await.until(() -> {
+            List<OtlpReceiver.ReceivedSpan> found = new ArrayList<OtlpReceiver.ReceivedSpan>();
+            for (OtlpReceiver.ReceivedSpan s : receiver().spans()) {
+                if (s.isServer() && service.equals(s.service()) && traceId.equals(s.traceId)) {
+                    found.add(s);
+                }
+            }
+            assertThat(found).as("server spans of " + service + " in " + traceId).hasSizeLessThan(2);
+            return found.isEmpty() ? null : found.get(0);
+        }, 15_000, "server span of " + service + " in " + traceId + "; got " + receiver().spans());
+    }
+
+    /** The first exported span called {@code name}. */
+    protected static OtlpReceiver.ReceivedSpan awaitSpan(String name) {
+        return Await.until(() -> receiver().spans().stream().filter(s -> name.equals(s.name)).findFirst().orElse(null),
+                20_000, "exported span " + name + "; got " + receiver().spans());
+    }
+
+    protected static String spanIdOf(String traceparent) {
+        java.util.regex.Matcher m = TRACEPARENT.matcher(traceparent == null ? "" : traceparent);
+        assertThat(m.matches()).as("valid traceparent: " + traceparent).isTrue();
+        return m.group(2);
     }
 }

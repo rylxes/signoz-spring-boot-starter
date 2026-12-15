@@ -6,6 +6,7 @@ single SigNoz query finds every log line for it. Properties are in the
 
 - [With or without the OpenTelemetry agent](#with-or-without-the-opentelemetry-agent)
 - [How a request's identity is chosen](#how-a-requests-identity-is-chosen)
+- [Server spans](#server-spans)
 - [Outbound HTTP](#outbound-http)
 - [Kafka](#kafka)
 - [SQS](#sqs)
@@ -19,13 +20,16 @@ single SigNoz query finds every log line for it. Properties are in the
 
 ## With or without the OpenTelemetry agent
 
-**Without the agent** the starter gives you *log correlation*. Each service reuses the inbound trace
-ID, writes it to every log line and forwards it on outbound calls. Filter by `trace_id=…` in SigNoz
-and you see every log across the whole transaction. You do **not** get span waterfalls, per-hop
-timing or the SigNoz trace view: those need real spans from the
+**Without the agent** the starter gives you *log correlation* and a *request-level trace*. Each
+service reuses the inbound trace ID, writes it to every log line and forwards it on outbound calls,
+so filtering by `trace_id=…` in SigNoz shows every log across the whole transaction. Each inbound
+HTTP request is also exported as a [server span](#server-spans), with your
+[`@Traced`](ANNOTATIONS.md#traced--spans) spans under it, so the trace view shows one tree across
+services with per-hop timing. You do **not** get client spans for outbound calls, nor database,
+Kafka or SQS spans: those need the
 [OpenTelemetry Java agent](https://opentelemetry.io/docs/zero-code/java/agent/), the
 [OpenTelemetry Spring Boot starter](https://opentelemetry.io/docs/zero-code/java/spring-boot-starter/),
-or Spring Cloud Sleuth with the OTel bridge.
+or Micrometer Tracing / Spring Cloud Sleuth with the OTel bridge.
 
 **With the agent** you get both. The agent creates spans and propagates context over every
 protocol; the starter detects it, skips its own propagation beans (no double instrumentation) and
@@ -48,15 +52,70 @@ picks the trace identity from the first of these that exists:
 
 1. **The active OpenTelemetry span**, when the agent or SDK has one.
 2. **An inbound W3C `traceparent` header.** It is validated (`00-<32 hex>-<16 hex>-<2 hex>`), the
-   trace ID and flags are reused, and a new span ID is generated for this hop.
+   trace ID is reused, and this hop gets a span ID of its own: its [server span](#server-spans)'s,
+   a child of the caller's span.
 3. **An inbound `X-Request-ID` header**, for callers that don't speak W3C. It is normalised to 32 hex
-   characters so it can be used as a trace ID.
-4. **New IDs**, when this service is the edge of the system.
+   characters so it can be used as a trace ID, and the server span is the root of that trace.
+4. **New IDs**, when this service is the edge of the system: the server span starts a new trace.
 
 The filter writes `requestId`, `trace_id`, `span_id` and `trace_flags` to the MDC (the trace keys
 are left to the agent when it owns them), clears them when the request ends, and returns both
 `traceparent` and `X-Request-ID` on the response. The Kafka, SQS, gRPC and STOMP consumers below
 write the same keys.
+
+Without an active span, the filter also makes the identity the current OpenTelemetry context while
+the request is handled, so [`@Traced`](ANNOTATIONS.md#traced--spans) and `SigNozTracer` spans are
+exported in the request's trace, under its server span. Where the OTel context doesn't reach
+(message consumers, reactive thread hops), `SigNozTracer` takes the parent from the MDC instead.
+
+---
+
+## Server spans
+
+Without the OpenTelemetry Java agent, `TraceIdMdcFilter` and `TraceIdWebFilter` start a `SERVER` span
+for each inbound HTTP request and export it when the response is complete. Its parent is the
+caller's span from the inbound `traceparent` (or none, at the edge), and its IDs are the ones the
+request logs, answers with on the response's `traceparent` and forwards on outbound calls. The next
+service's server span therefore hangs under it, and SigNoz shows one connected tree instead of a
+missing parent above each request's `@Traced` spans.
+
+| Attribute | Value |
+|---|---|
+| span name | `GET /orders/{id}` (method and route), or `GET` when no handler matched |
+| `http.request.method`, `url.scheme`, `url.path` | from the request (no query string) |
+| `http.route` | the matched Spring MVC or WebFlux pattern |
+| `http.response.status_code` | the final status; 500 when an exception escaped the application |
+| `error.type` and status `ERROR` | on 5xx and escaped exceptions (with the exception recorded); a 4xx leaves the status unset |
+
+The span ends after the filter chain returns, when an asynchronous servlet request (`DeferredResult`,
+`Callable`, `CompletableFuture`) completes, and in WebFlux when the response completes, is cancelled,
+or, after an error, once the error response has been written.
+
+```yaml
+signoz:
+  tracing:
+    server-spans:
+      enabled: true          # unset by default: on, see below
+      exclude-paths:         # no server span (the request still gets its trace IDs)
+        - /actuator/**
+        - /health
+        - /health/**
+        - /favicon.ico
+```
+
+- **With the agent** the starter adds none: the agent's server span is the current span, and the
+  filter takes its IDs as before.
+- **With Micrometer Tracing (Spring Boot 3) or Spring Cloud Sleuth (Spring Boot 2) and the
+  OpenTelemetry bridge**, their HTTP observation already creates a server span per request, so the
+  starter adds none while `signoz.tracing.server-spans.enabled` is unset (it logs which one it found
+  at startup). Set it to `true` to add them anyway, for example when HTTP observations are switched
+  off. With a Brave bridge the starter's server spans stay on: Brave's spans are not in the
+  OpenTelemetry context.
+- **With your own `OpenTelemetry` bean** the spans go through it. A request that has only an
+  `X-Request-ID` then gets a random trace ID instead of the one derived from the request ID (the
+  derivation needs the starter's SDK); `requestId` in the logs is unchanged.
+- Each request is one more span to export: lower `signoz.tracing.sample-rate`, or add busy
+  endpoints to `exclude-paths`, if that is too many.
 
 ---
 

@@ -111,6 +111,8 @@ signoz:
 | `signoz.tracing.propagation` | `W3C` \| `B3` \| `B3_MULTI` | `W3C` | Context propagation format. Use `B3` for Zipkin-compatible systems. |
 | `signoz.tracing.export-timeout-ms` | `long` | `5000` | Max milliseconds to wait for span export during graceful shutdown. |
 | `signoz.tracing.export-schedule-delay-ms` | `long` | `1000` | Batch export delay in ms. Lower = lower latency; higher = better throughput. |
+| `signoz.tracing.server-spans.enabled` | `boolean` | unset (on) | Export a `SERVER` span for each inbound HTTP request when the OpenTelemetry Java agent is absent, so a request's spans and its caller's form one tree. Unset, it stays off while Micrometer Tracing (Spring Boot 3) or Spring Cloud Sleuth (Spring Boot 2) runs with the OpenTelemetry bridge, which create their own; `true` adds them anyway, `false` turns them off. See [Server spans](TRACING.md#server-spans). |
+| `signoz.tracing.server-spans.exclude-paths` | `List<String>` | `/actuator/**`, `/health`, `/health/**`, `/favicon.ico` | Ant-style request paths that get no server span (the request still gets its trace IDs). |
 
 ---
 
@@ -338,6 +340,10 @@ signoz:
     propagation: W3C
     export-timeout-ms: 5000
     export-schedule-delay-ms: 1000
+    server-spans:
+      exclude-paths:
+        - /actuator/**
+        - /internal/**
 
   web:
     log-requests: true

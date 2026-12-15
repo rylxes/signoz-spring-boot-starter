@@ -1,5 +1,71 @@
 # Changelog
 
+## 1.3.2
+
+Clears the vulnerabilities Maven Central listings showed for 1.3.1's dependencies, and makes the
+starter load on Spring Boot 3.4 and 3.5.
+
+### Upgrading
+
+- **An application on the Spring Boot BOM keeps the Jackson and OpenTelemetry versions Boot
+  manages.** The starter's versions below are what a build without the BOM gets, and what scanners
+  read from its POM. To run patched versions with the BOM, override Boot's properties with
+  `spring-boot-starter-parent`, or import the BOMs before `spring-boot-dependencies`:
+  `jackson-bom.version` 2.18.13 or later (2.21.10 or later on the 2.21 line), on Boot 3
+  `opentelemetry.version` 1.67.0 or later, and on Boot 2.7 `okhttp.version` 4.12.0 (2.7's 4.9.3
+  brings okio 2.8.0). Override OpenTelemetry only with 1.3.2 or later: with 1.3.1 it brings
+  OkHttp 5, which fails on Boot's Kotlin, and the application does not start.
+- **Without the OpenTelemetry agent, every inbound HTTP request is now exported as a server span**
+  (see *Added*): one more span per request. Lower `signoz.tracing.sample-rate`, extend
+  `signoz.tracing.server-spans.exclude-paths`, or set `signoz.tracing.server-spans.enabled=false`
+  to go back to 1.3.1's behaviour. The span ID in a request's logs and on its response's
+  `traceparent` is now that span's.
+
+### Added
+
+- **A `SERVER` span for each inbound HTTP request** (Spring MVC and WebFlux, Boot 2 and 3) when the
+  OpenTelemetry Java agent is absent. It is the child of the caller's span from the inbound
+  `traceparent`, carries the HTTP semantic-convention attributes (method, route, status code) with
+  status `ERROR` on 5xx and escaped exceptions, and is the parent of the request's `@Traced` spans
+  and of the next service's server span. Before, the hop's span ID was in the logs and on the wire
+  but never exported, so SigNoz showed a missing parent above every request's spans and lost the
+  link to the caller. `signoz.tracing.server-spans.enabled` (unset: on, except next to Micrometer
+  Tracing or Sleuth with the OpenTelemetry bridge, which create their own) and
+  `signoz.tracing.server-spans.exclude-paths` (actuator and health checks by default). With the
+  agent nothing changes. See [Server spans](docs/TRACING.md#server-spans).
+
+### Fixed
+
+- **Spring Boot 3.4 and 3.5: the application failed to start** with `ClassNotFoundException:
+  org.springframework.boot.task.TaskExecutorCustomizer`. Boot 3.4 removed that type; the `@Async`
+  MDC propagation now registers a `ThreadPoolTaskExecutorCustomizer` (Boot 3.2+) instead.
+- **Security: vulnerable dependencies.**
+  - Jackson 2.14.2, which `logstash-logback-encoder` 7.3 asks for (among others CVE-2026-110879,
+    critical), is replaced by 2.18.13, declared directly in the Boot modules.
+  - OpenTelemetry 1.34.1 → 1.69.0 (CVE-2026-45292, CVE-2026-118259). Its exporters' OkHttp stays on
+    4.x: OkHttp 5 needs Kotlin 2, Spring Boot pins an older Kotlin, and nothing would be exported.
+  - Optional dependencies of `signoz-core`, which are only compiled against and never reach an
+    application's classpath, moved to patched releases that still run on Java 8: Spring Framework
+    5.3.39 and Spring Security 5.7.14 (the last open-source releases of the lines Spring Boot 2.7
+    uses), Reactor 3.4.41, Log4j 2.25.4, Micrometer 1.15.12, Kafka clients 3.9.2, AWS SDK 1.12.797.
+
+- **`@Traced` spans were exported in a trace of their own** instead of the request's. The inbound
+  filters (servlet and WebFlux) put the request's trace in the MDC only, and spans take their parent
+  from the OpenTelemetry context, so every `@Traced` and `SigNozTracer` span started a new trace,
+  and outbound calls made inside one carried that trace instead of the request's. Without the
+  OpenTelemetry Java agent, the filters now make the request's identity the current OTel context,
+  `SigNozTracer` falls back to the trace in the MDC (Kafka, SQS, gRPC and STOMP consumers, reactive
+  thread hops), and `TracingTaskDecorator` and `TracingExecutorService` carry the OTel context to
+  `@Async` and pool threads. With the agent nothing changes.
+
+### Internal
+
+- The Spring Boot 3 module is built and tested against Spring Boot 3.5.16 (was 3.2.3).
+- e2e: server spans on Spring MVC and WebFlux, across two services, and switched off.
+- `signoz-e2e/docker-compat`: builds a consumer application on the Spring Boot BOM for Boot 2.7
+  (JDK 8 and 17), 3.2, 3.4 and 3.5, runs it next to a real OpenTelemetry Collector in Docker, and
+  compares two starter versions check by check, with the vulnerable jars each one ships.
+
 ## 1.3.1
 
 Found by testing 1.3.0 on more services. The fixes close values that the services' own regexes had masked; the

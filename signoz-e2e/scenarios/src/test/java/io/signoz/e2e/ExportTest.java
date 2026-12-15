@@ -45,11 +45,6 @@ class ExportTest extends E2eTestBase {
                 20_000, "exported log '" + body + "'; got " + receiver().logs());
     }
 
-    private static OtlpReceiver.ReceivedSpan awaitSpan(String name) {
-        return Await.until(() -> receiver().spans().stream().filter(s -> name.equals(s.name)).findFirst().orElse(null),
-                20_000, "exported span " + name + "; got " + receiver().spans());
-    }
-
     private static List<OtlpReceiver.ReceivedRequest> requests(OtlpReceiver.Signal signal) {
         return receiver().requests().stream().filter(r -> r.signal == signal).collect(Collectors.toList());
     }
