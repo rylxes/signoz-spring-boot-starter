@@ -26,13 +26,13 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-context</artifactId>
-            <version>5.3.31</version>
+            <version>5.3.39</version>
             <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-aop</artifactId>
-            <version>5.3.31</version>
+            <version>5.3.39</version>
             <optional>true</optional>
         </dependency>
         <dependency>
@@ -99,6 +99,22 @@
         <dependency>
             <groupId>io.opentelemetry</groupId>
             <artifactId>opentelemetry-exporter-otlp</artifactId>
+            <exclusions>
+                <!-- OkHttp 5 (okhttp-jvm) needs kotlin-stdlib 2.x, but Spring Boot pins Kotlin
+                     (1.6 on 2.7, 1.9 on 3.x), so OkHttpClient fails to initialise and nothing is
+                     exported. OkHttp 4 is declared below instead. -->
+                <exclusion>
+                    <groupId>com.squareup.okhttp3</groupId>
+                    <artifactId>okhttp-jvm</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- The OTLP exporters' HTTP client. This artifact is the one Spring Boot manages (4.9.3
+             on 2.7, 4.12.0 on 3.x), so an application on the Boot BOM keeps its OkHttp. -->
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp</artifactId>
+            <version>4.12.0</version>
         </dependency>
 
         <!-- OTel semantic conventions (ResourceAttributes etc.) -->
@@ -119,17 +135,17 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-core</artifactId>
-            <version>5.7.11</version>
+            <version>5.7.14</version>
             <optional>true</optional>
         </dependency>
 
         <!-- Log4j2 (optional — native Log4j2 JSON layout, OTLP appender and sampling filter).
-             Compiled against 2.17.2, the version Spring Boot 2.7 manages; only APIs that are
-             also present in later 2.x releases are used. -->
+             Only APIs that are also present in 2.17.2, the version Spring Boot 2.7 manages, are
+             used; the Boot 2 module's Log4j2 tests run on 2.17.2 and catch any that aren't. -->
         <dependency>
             <groupId>org.apache.logging.log4j</groupId>
             <artifactId>log4j-core</artifactId>
-            <version>2.17.2</version>
+            <version>2.25.4</version>
             <optional>true</optional>
         </dependency>
 
@@ -137,7 +153,7 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>2.15.3</version>
+            <version>${jackson.version}</version>
             <optional>true</optional>
         </dependency>
 
@@ -145,7 +161,7 @@
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-core</artifactId>
-            <version>1.12.3</version>
+            <version>${micrometer-otlp.version}</version>
             <optional>true</optional>
         </dependency>
 
@@ -153,7 +169,7 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-web</artifactId>
-            <version>5.3.31</version>
+            <version>5.3.39</version>
             <optional>true</optional>
         </dependency>
 
@@ -161,7 +177,7 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-webflux</artifactId>
-            <version>5.3.31</version>
+            <version>5.3.39</version>
             <optional>true</optional>
         </dependency>
 
@@ -169,7 +185,7 @@
         <dependency>
             <groupId>io.projectreactor</groupId>
             <artifactId>reactor-core</artifactId>
-            <version>3.4.34</version>
+            <version>3.4.41</version>
             <optional>true</optional>
         </dependency>
 
@@ -177,7 +193,7 @@
         <dependency>
             <groupId>org.apache.kafka</groupId>
             <artifactId>kafka-clients</artifactId>
-            <version>3.6.1</version>
+            <version>3.9.2</version>
             <optional>true</optional>
         </dependency>
 
@@ -185,7 +201,7 @@
         <dependency>
             <groupId>com.amazonaws</groupId>
             <artifactId>aws-java-sdk-sqs</artifactId>
-            <version>1.12.692</version>
+            <version>1.12.797</version>
             <optional>true</optional>
         </dependency>
 
@@ -201,7 +217,7 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-websocket</artifactId>
-            <version>5.3.31</version>
+            <version>5.3.39</version>
             <optional>true</optional>
         </dependency>
 
@@ -209,7 +225,7 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-messaging</artifactId>
-            <version>5.3.31</version>
+            <version>5.3.39</version>
             <optional>true</optional>
         </dependency>
 
@@ -252,7 +268,7 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-test</artifactId>
-            <version>5.3.31</version>
+            <version>5.3.39</version>
             <scope>test</scope>
         </dependency>
         <!-- logback-classic is already in main scope as optional=true,
